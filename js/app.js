@@ -154,6 +154,7 @@
     courseMap.set(course.id, course);
   }
 
+  registerCourse(window.FE_COURSE, window.FE_EXERCISES);
   registerCourse(window.DSA_COURSE, window.DSA_EXERCISES);
   registerCourse(window.PHP_COURSE, window.PHP_EXERCISES);
   registerCourse(window.COURSE, window.EXERCISES);
@@ -259,14 +260,15 @@
   const vidExternalLabel = v => (v.src === 'yt' ? 'Xem trên YouTube' : 'Mở trên Google Drive');
   const vidMetaText = v => (v.src === 'yt'
     ? `${v.label}${v.channel ? ' · ' + v.channel : ''}${v.dur ? ' · ' + v.dur : ''}`
-    : `${v.label} · ${v.mb} MB`);
+    : `${v.label}${v.mb ? ' · ' + v.mb + ' MB' : ''}`);
   const resUrl = r => r.url || `https://drive.google.com/file/d/${r.id}/view`;
 
   const typeLabel = it => {
     if (it.type === 'video') {
       const v0 = it.lesson.videos[0];
-      const info = v0.src === 'yt' ? (v0.dur || 'YouTube') : `${v0.mb} MB`;
-      return `Video · ${info}${it.lesson.videos.length > 1 ? ` · ${it.lesson.videos.length} nguồn` : ''}`;
+      const isSlideOnly = /^Slide\b/i.test(v0.label || '');
+      const info = v0.src === 'yt' ? (v0.dur || 'YouTube') : (v0.mb ? `${v0.mb} MB` : 'Drive');
+      return `${isSlideOnly ? 'Slide' : 'Video'} · ${info}${it.lesson.videos.length > 1 ? ` · ${it.lesson.videos.length} phần` : ''}`;
     }
     if (it.type === 'task') {
       return `Bài tập · ${it.task.level}${taskKind(it.task) !== 'self' ? ' · chấm tự động' : ''}`;
@@ -1115,7 +1117,7 @@
         const m = C.modById(r.module) || C.modules[0];
         const isWeb = !!r.url;
         const isFolder = isWeb && r.url.includes('/folders/');
-        const isDoc = /\.(pdf|xlsx|docx)$/i.test(r.name || '');
+        const isDoc = /\.(pdf|xlsx|docx|pptx)$/i.test(r.name || '');
         const ic = isFolder ? 'folder' : isWeb ? 'globe' : isDoc ? 'file' : 'box';
         return `<a class="card res-card" href="${resUrl(r)}" target="_blank" rel="noopener" style="--h:${m.hue}">
           <span class="res-ico">${icon(ic, 22)}</span>
