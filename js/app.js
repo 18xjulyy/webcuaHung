@@ -154,6 +154,7 @@
     courseMap.set(course.id, course);
   }
 
+  registerCourse(window.DSA_COURSE, window.DSA_EXERCISES);
   registerCourse(window.PHP_COURSE, window.PHP_EXERCISES);
   registerCourse(window.COURSE, window.EXERCISES);
 
@@ -1113,10 +1114,13 @@
       ${C.resources.map(r => {
         const m = C.modById(r.module) || C.modules[0];
         const isWeb = !!r.url;
+        const isFolder = isWeb && r.url.includes('/folders/');
+        const isDoc = /\.(pdf|xlsx|docx)$/i.test(r.name || '');
+        const ic = isFolder ? 'folder' : isWeb ? 'globe' : isDoc ? 'file' : 'box';
         return `<a class="card res-card" href="${resUrl(r)}" target="_blank" rel="noopener" style="--h:${m.hue}">
-          <span class="res-ico">${icon(isWeb ? 'globe' : 'box', 22)}</span>
+          <span class="res-ico">${icon(ic, 22)}</span>
           <span><strong>${esc(r.title)}</strong><small>${esc(r.name)} · chặng ${pad(m.index)}</small></span>
-          ${icon(isWeb ? 'external' : 'download', 16)}
+          ${icon(isWeb || isDoc ? 'external' : 'download', 16)}
         </a>`;
       }).join('')}
     </div>
@@ -1335,7 +1339,7 @@
       </div>
       <p class="lesson-desc">${esc(l.desc)}</p>
       ${tagList(l.tags)}
-      ${webLinks.length ? `<div class="lv-res"><h4>Đọc & thực hành trực tuyến kèm buổi này</h4>${webLinks.map(w => `<a class="res-row" href="${w.url}" target="_blank" rel="noopener"><span>${esc(w.title)}<small>${esc(w.site)}</small></span>${icon('external', 16)}</a>`).join('')}</div>` : ''}
+      ${webLinks.length ? `<div class="lv-res"><h4>${C.driveFolder ? 'Slide & File bài tập kèm buổi này' : 'Đọc & thực hành trực tuyến kèm buổi này'}</h4>${webLinks.map(w => `<a class="res-row" href="${w.url}" target="_blank" rel="noopener"><span>${esc(w.title)}<small>${esc(w.site)}</small></span>${icon('external', 16)}</a>`).join('')}</div>` : ''}
       ${res.length ? `<div class="lv-res"><h4>Tài nguyên của chặng</h4>${res.map(r => `<a class="res-row" href="${resUrl(r)}" target="_blank" rel="noopener"><span>${esc(r.title)}<small>${esc(r.name)}</small></span>${icon(r.url ? 'external' : 'download', 16)}</a>`).join('')}</div>` : ''}
     </div>`;
   }

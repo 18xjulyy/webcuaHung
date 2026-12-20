@@ -1201,7 +1201,7 @@ kbd {
 .cs-info strong { font-size: .84rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cs-info small { font-size: .72rem; color: var(--muted); font-family: var(--mono); }
 
-.course-shelf { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.course-shelf { display: grid; grid-template-columns: repeat(auto-fit, minmax(265px, 1fr)); gap: 14px; }
 .course-pick { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; transition: border-color .15s, box-shadow .15s; }
 .course-pick.active { border-color: hsl(var(--h) var(--mod-sat) var(--mod-light) / .55); }
 .course-pick .bar i { background: hsl(var(--h) var(--mod-sat) var(--mod-light)); }
