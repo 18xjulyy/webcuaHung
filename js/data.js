@@ -7,9 +7,16 @@
   const v = (id, mb, label = 'Bài giảng') => ({ id, mb, label });
 
   window.COURSE = {
+    id: 'nodejs',
+    badge: 'JS',
+    hue: 152,
     title: 'Backend Node.js',
+    shortTitle: 'Backend Node.js',
     subtitle: 'Khóa 2025 · 53 buổi · 2 dự án thực tế',
     driveFolder: 'https://drive.google.com/drive/folders/1pB-E_JVWDvORnES02jVgq90dIpWUQf1Y',
+    homeUrl: 'https://drive.google.com/drive/folders/1pB-E_JVWDvORnES02jVgq90dIpWUQf1Y',
+    homeUrlTitle: 'Thư mục Google Drive gốc',
+    homeUrlSub: 'Khóa 2025 · toàn bộ 57 video & mã nguồn .zip',
 
     modules: [
       {

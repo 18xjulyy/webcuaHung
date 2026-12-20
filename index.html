@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Góc học tập · Backend Node.js</title>
-  <meta name="description" content="Trang học tập cá nhân – theo dõi tiến độ khóa Backend Node.js." />
+  <title>Góc học tập · PHP 8, MySQL &amp; Node.js</title>
+  <meta name="description" content="Trang học tập cá nhân – lộ trình PHP 8, MySQL, Laravel &amp; Backend Node.js kèm bài tập chấm tự động." />
   <script>
     // Áp dụng giao diện sáng/tối trước khi vẽ trang để tránh nháy màn hình
     (function () {
@@ -23,8 +23,10 @@
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="#/">
         <span class="logo">H</span>
-        <span class="brand-text"><strong>Góc học tập</strong><small>Backend Node.js</small></span>
+        <span class="brand-text"><strong>Góc học tập</strong><small id="brandSub">PHP 8 &amp; MySQL</small></span>
       </a>
+
+      <div class="course-switch" id="courseSwitch"></div>
 
       <nav class="nav" id="nav"></nav>
 
@@ -71,7 +73,7 @@
     <div class="search-box" role="dialog" aria-label="Tìm kiếm">
       <div class="search-input">
         <span class="search-ico"></span>
-        <input id="searchInput" type="text" placeholder="Gõ tên buổi, chủ đề (vd: jwt, mongo, buổi 22)…" autocomplete="off" />
+        <input id="searchInput" type="text" placeholder="Gõ tên bài, chủ đề (vd: pdo, index, laravel, jwt, buổi 10)…" autocomplete="off" />
         <kbd>Esc</kbd>
       </div>
       <ul class="search-results" id="searchResults"></ul>
@@ -83,6 +85,7 @@
 
   <script src="js/data.js"></script>
   <script src="js/exercises.js"></script>
+  <script src="js/php-course.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

@@ -1,25 +1,30 @@
-# Góc học tập · Backend Node.js
+# Góc học tập · PHP 8, MySQL, Laravel & Backend Node.js
 
-Trang web học tập cá nhân cho khóa **Backend Node.js – Khóa 2025** (53 buổi video + 2 dự án).
+Trang web học tập cá nhân đa khóa học, thiết kế tối giản (hỗ trợ giao diện sáng / tối) với **Phòng học 3 cột kiểu F8** và trình chấm bài tập tự động ngay trên trình duyệt.
 
-## Tính năng
-- **Phòng học** toàn màn hình kiểu F8: video, bài tập code có chấm tự động, trắc nghiệm ôn tập
-- Học tuần tự: bài sau mở khi hoàn thành bài trước (tắt được trong *Tài nguyên*)
-- Theo dõi tiến độ, chuỗi ngày học, bản đồ nhịp học, Pomodoro
-- Ghi chú theo từng bài, xuất Markdown; sao lưu / khôi phục dữ liệu (.json)
-- Giao diện sáng / tối, dùng được trên điện thoại
+## Các khóa học tích hợp sẵn
+1. **PHP 8, MySQL & Laravel (Chuẩn hiện đại 2026)** — 7 chặng · 27 buổi video chọn lọc từ YouTube (Nguyễn Đức Hoàng, Hoàng An Unicode, Trần Quốc Huy Wecommit, Laracasts *PHP For Beginners* & *30 Days to Learn Laravel*, Program With Gio, Bro Code) kèm liên kết thực hành trên SQLBolt, PlanetScale, PHP The Right Way, W3Schools, Toidicode.
+2. **Backend Node.js (Khóa 2025)** — 10 chặng · 53 buổi video trên Google Drive + 2 dự án thực tế.
 
-## Chạy
+## Tính năng nổi bật
+- **Chuyển đổi đa khóa học** ngay ở thanh bên, trang Tổng quan hoặc trong Phòng học (tiến độ từng khóa độc lập, chuỗi ngày học và Pomodoro tính chung).
+- **Phòng học toàn màn hình**:
+  - **Chấm tự động MySQL**: chạy câu lệnh `SELECT`, `JOIN`, `GROUP BY`, `ORDER BY` trực tiếp trên CSDL mẫu 4 bảng và hiển thị bảng dữ liệu kết quả.
+  - **Kiểm tra chuẩn PHP 8 & Bảo mật**: phân tích cú pháp PHP 8 (`strict_types`, `match`, `fn()`, Constructor Promotion), PDO Prepared Statements chống SQL Injection, `htmlspecialchars` chống XSS, `password_hash` / `password_verify` và Laravel Validation.
+  - **Chấm tự động JavaScript & HTML/DOM**: chạy trong sandbox iframe cô lập kèm tab xem trước Trình duyệt.
+  - **Trắc nghiệm ôn tập** cuối mỗi chặng có giải thích chi tiết từng câu.
+- **Học tuần tự** mở khóa từng bài (có thể bật/tắt trong *Tài nguyên*).
+- **Ghi chú theo từng bài** xuất được ra Markdown; **Sao lưu / Khôi phục** toàn bộ tiến độ (`.json`).
+
+## Cách chạy
 Mở trực tiếp file `index.html` bằng trình duyệt — không cần cài đặt.
-Video được nhúng từ Google Drive, cần đăng nhập tài khoản Google có quyền xem thư mục khóa học.
 
-## Cấu trúc
+## Cấu trúc thư mục
 | File | Nội dung |
 |---|---|
-| `index.html` | Khung trang |
-| `css/style.css` | Giao diện |
-| `js/data.js` | Danh sách chặng, buổi học, video |
-| `js/exercises.js` | Trắc nghiệm & bài tập thực hành |
-| `js/app.js` | Logic ứng dụng |
-
-Dữ liệu học tập được lưu trong `localStorage` của trình duyệt.
+| `index.html` | Khung trang ứng dụng |
+| `css/style.css` | Giao diện sáng / tối & bố cục Phòng học |
+| `js/php-course.js` | Lộ trình, tài nguyên, CSDL mẫu & bài tập khóa PHP 8, MySQL & Laravel |
+| `js/data.js` | Lộ trình & video khóa Backend Node.js |
+| `js/exercises.js` | Bài tập & trắc nghiệm khóa Backend Node.js |
+| `js/app.js` | Logic đa khóa học, bộ chạy Mini-MySQL, PHP 8 Inspector & sandbox JS/HTML |
