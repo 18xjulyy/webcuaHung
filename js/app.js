@@ -714,7 +714,7 @@
      THÀNH PHẦN DÙNG CHUNG
      ========================================================= */
   const tagList = tags => `<span class="tags">${tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</span>`;
-  const bar = p => `<div class="bar"><i style="width:${p}%"></i></div>`;
+  const bar = p => `<div class="bar"><i style="width:${p}%" class="${p > 0 ? 'has-val' : ''}"></i></div>`;
   const ring = (p, size = 132, stroke = 10) => {
     const r = (size - stroke) / 2, c = 2 * Math.PI * r;
     return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
@@ -788,27 +788,28 @@
     if (!box) return;
     const cur = getCourse();
     box.innerHTML = `
-      <div class="cs-label">${icon('layers', 13)}<span>Khóa đang học</span></div>
+      <div class="cs-label"><span>Khóa học của bạn</span><em class="tabular">${COURSES.length}</em></div>
       <div class="cs-list">
         ${COURSES.map(c => {
           const p = pct(c), on = c.id === cur.id;
-          return `<button class="cs-item ${on ? 'on' : ''}" data-action="switch-course" data-course="${c.id}" style="--h:${c.hue}">
+          return `<button class="cs-item ${on ? 'on' : ''}" data-action="switch-course" data-course="${c.id}" style="--h:${c.hue}" title="${esc(c.title)} (${itemsDone(c)}/${c.items.length} bài)">
             <span class="cs-badge">${esc(c.badge)}</span>
-            <span class="cs-info"><strong>${esc(c.shortTitle || c.title)}</strong><small>${itemsDone(c)}/${c.items.length} bài · ${p}%</small></span>
+            <span class="cs-info"><strong>${esc(c.shortTitle || c.title)}</strong><small class="tabular">${itemsDone(c)}/${c.items.length} mục</small></span>
+            <span class="cs-pct tabular">${p}%</span>
           </button>`;
         }).join('')}
       </div>`;
   }
 
   /* =========================================================
-     TRANG: TỔNG QUAN
+     TRANG: TỔNG QUAN (BENTO DASHBOARD)
      ========================================================= */
   function greet() {
     const h = new Date().getHours();
     return h < 11 ? 'Chào buổi sáng' : h < 13 ? 'Chào buổi trưa' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
   }
 
-  function heatmap(weeks = 18) {
+  function heatmap(weeks = 24) {
     const dd = doneDays();
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const dow = (today.getDay() + 6) % 7;
@@ -824,7 +825,7 @@
       <div class="heat-days"><span>T2</span><span></span><span>T4</span><span></span><span>T6</span><span></span><span>CN</span></div>
       <div class="heat" style="--weeks:${weeks}">${cells.join('')}</div>
     </div>
-    <div class="heat-legend">Ít <i class="lv0"></i><i class="lv1"></i><i class="lv2"></i><i class="lv3"></i><i class="lv4"></i> Nhiều</div>`;
+    <div class="heat-legend"><span>Ít</span><i class="lv0"></i><i class="lv1"></i><i class="lv2"></i><i class="lv3"></i><i class="lv4"></i><span>Nhiều</span></div>`;
   }
 
   function renderHome() {
@@ -833,109 +834,175 @@
     const done = itemsDone(C), p = pct(C);
     const tSec = todaySec(), goalP = Math.min(100, Math.round((tSec / 60 / S.goal) * 100));
     const st = streak();
-    const cta = it => (it.type === 'video' ? 'Vào học ngay' : it.type === 'task' ? 'Làm bài tập' : 'Làm trắc nghiệm');
+    const activeDaysCount = Object.keys(doneDays()).length;
+    const allTotal = COURSES.reduce((sum, c) => sum + c.items.length, 0);
+    const allDone = COURSES.reduce((sum, c) => sum + itemsDone(c), 0);
+    const vDone = C.lessons.filter(l => isDone(l.n)).length;
+    const qMods = C.modules.filter(m => m.ex && m.ex.quiz.length);
+    const qDone = qMods.filter(m => quizPassed(m)).length;
+
+    const cta = it => (it.type === 'video' ? 'Vào xem bài giảng' : it.type === 'task' ? 'Mở bài tập thực hành' : 'Làm trắc nghiệm');
     const desc = it => (it.type === 'video' ? it.lesson.desc : it.type === 'task' ? it.task.brief : `Ôn lại kiến thức chặng ${it.module.index}, cần đúng ${quizNeed(it.module)}/${it.module.ex.quiz.length} câu để hoàn thành.`);
 
-    const courseShelf = `
-      <section class="course-shelf">
-        ${COURSES.map(c => {
-          const cp = pct(c), on = c.id === C.id;
-          return `<div class="card course-pick ${on ? 'active' : ''}" style="--h:${c.hue}">
-            <div class="cp-top">
-              <span class="cs-badge lg">${esc(c.badge)}</span>
-              <div class="cp-headings">
-                <strong>${esc(c.title)}</strong>
-                <small>${esc(c.subtitle)}</small>
-              </div>
-              ${on ? '<span class="cp-pill">Đang chọn</span>' : `<button class="btn ghost sm" data-action="switch-course" data-course="${c.id}">Chọn khóa này</button>`}
-            </div>
-            <div class="cp-prog">
-              <span>${itemsDone(c)}/${c.items.length} bài hoàn thành (${c.lessons.length} buổi video · ${c.allTasks.length} bài tập)</span>
-              <strong class="mono">${cp}%</strong>
-            </div>
-            ${bar(cp)}
-          </div>`;
-        }).join('')}
-      </section>`;
-
-    const cont = r ? `
+    const cont = r ? (() => {
+      const mDone = r.module.items.filter(itemDone).length, mTotal = r.module.items.length, mPct = Math.round((mDone / mTotal) * 100);
+      return `
       <a class="card continue" href="#/learn/${r.id}" style="--h:${r.module.hue}">
+        <div class="continue-glow" aria-hidden="true"></div>
         <div class="continue-top">
-          <span class="eyebrow">${done ? 'Học tiếp' : 'Bắt đầu học'} · ${esc(C.shortTitle || C.title)}</span>
-          <span class="mod-dot">${esc(r.module.title)}</span>
+          <span class="eyebrow-pill"><i class="dot"></i>${done ? 'Đang học dở' : 'Bắt đầu lộ trình'} · ${esc(C.shortTitle || C.title)}</span>
+          <span class="mod-dot">Chặng ${pad(r.module.index)} · ${esc(r.module.title)}</span>
         </div>
         <div class="continue-body">
-          <span class="continue-n">Bài ${r.no} · ${esc(typeLabel(r))}</span>
+          <span class="continue-n">Bài ${r.no} &nbsp;·&nbsp; ${esc(typeLabel(r))}</span>
           <h2>${esc(r.title)}</h2>
-          <p>${esc(desc(r))}</p>
+          <p class="continue-desc">${esc(desc(r))}</p>
+        </div>
+        <div class="continue-mod-prog">
+          <div class="cmp-row"><span>Tiến độ chặng ${pad(r.module.index)}</span><strong class="tabular">${mDone}/${mTotal} mục (${mPct}%)</strong></div>
+          ${bar(mPct)}
         </div>
         <div class="continue-foot">
-          <span class="play">${icon(r.type === 'video' ? 'play' : typeIcon(r), 16)}</span>
-          <span>${cta(r)}</span>
-          <span class="muted">Phòng học ${icon('arrowR', 14)}</span>
+          <span class="cta-btn">${icon(r.type === 'video' ? 'play' : typeIcon(r), 15)}<span>${cta(r)}</span></span>
+          <span class="continue-hint">Phòng học toàn màn hình ${icon('arrowR', 14)}</span>
         </div>
-      </a>` : `
-      <div class="card continue finished">
-        <span class="eyebrow">Hoàn thành</span>
-        <div class="continue-body">${icon('trophy', 36)}<h2>Bạn đã học xong khóa ${esc(C.title)}!</h2><p>Ôn lại ghi chú hoặc chuyển sang khóa học còn lại để mở rộng kỹ năng Backend.</p></div>
-        <a class="btn" href="#/notes">Xem lại ghi chú</a>
+      </a>`;
+    })() : `
+      <div class="card continue finished" style="--h:${C.hue}">
+        <span class="eyebrow-pill"><i class="dot"></i>Hoàn thành xuất sắc</span>
+        <div class="continue-body">${icon('trophy', 38)}<h2>Bạn đã chinh phục trọn vẹn khóa ${esc(C.title)}!</h2><p class="continue-desc">Ôn lại sổ tay ghi chú hoặc chọn một lộ trình khác bên dưới để mở rộng năng lực kỹ thuật.</p></div>
+        <div class="continue-foot"><a class="btn" href="#/notes">${icon('note', 15)} Xem sổ tay ghi chú</a></div>
       </div>`;
+
+    const courseShelf = `
+      <section class="course-section">
+        <div class="section-head">
+          <div>
+            <h2>Thư viện lộ trình</h2>
+            <p class="muted small">${COURSES.length} khóa học chuyên sâu · Tiến độ, bài làm & ghi chú lưu độc lập</p>
+          </div>
+          <span class="pill-stat tabular">${allDone}/${allTotal} mục toàn hệ thống</span>
+        </div>
+        <div class="course-shelf">
+          ${COURSES.map(c => {
+            const cp = pct(c), cDone = itemsDone(c), on = c.id === C.id;
+            return `<article class="card course-pick ${on ? 'active' : ''}" data-action="switch-course" data-course="${c.id}" style="--h:${c.hue}">
+              <div class="cp-head">
+                <span class="cs-badge lg">${esc(c.badge)}</span>
+                <div class="cp-actions">
+                  ${on
+                    ? `<span class="cp-pill is-on"><i class="dot"></i>Đang mở</span><button class="cp-open" data-action="switch-course" data-course="${c.id}" data-learn="1" title="Vào thẳng Phòng học">Học ngay ${icon('arrowR', 13)}</button>`
+                    : `<span class="cp-pill">Chuyển khóa</span>`}
+                </div>
+              </div>
+              <div class="cp-body">
+                <h3 class="cp-title">${esc(c.title)}</h3>
+                <p class="cp-sub">${esc(c.subtitle)}</p>
+              </div>
+              <div class="cp-chips">
+                <span>${c.modules.length} chặng</span>
+                <span>${c.lessons.length} buổi video</span>
+                <span>${c.allTasks.length} bài tập</span>
+              </div>
+              <div class="cp-foot">
+                <div class="cp-prog">
+                  <span><b class="tabular">${cDone}</b>/${c.items.length} hoàn thành</span>
+                  <strong class="tabular">${cp}%</strong>
+                </div>
+                ${bar(cp)}
+              </div>
+            </article>`;
+          }).join('')}
+        </div>
+      </section>`;
 
     const modules = C.modules.map(m => {
       const d = m.items.filter(itemDone).length, t = m.items.length, mp = Math.round((d / t) * 100);
       return `<a class="mod-card ${mp === 100 ? 'complete' : ''}" href="#/course/${m.id}" style="--h:${m.hue}">
-        <span class="mod-idx">${pad(m.index)}</span>
+        <div class="mod-card-top">
+          <span class="mod-idx">Chặng ${pad(m.index)}</span>
+          ${mp === 100 ? `<span class="mod-done-ico">${icon('check', 13)}</span>` : `<span class="mod-pct tabular">${mp}%</span>`}
+        </div>
         <span class="mod-title">${esc(m.title)}</span>
-        <span class="mod-meta"><span>${d}/${t} bài học</span><span>${mp}%</span></span>
-        ${bar(mp)}
+        <div class="mod-card-foot">
+          <span class="mod-meta"><span class="tabular">${d}/${t} bài học</span><span>Chi tiết ${icon('right', 13)}</span></span>
+          ${bar(mp)}
+        </div>
       </a>`;
     }).join('');
 
     return `
     <section class="hero">
-      <p class="eyebrow">${greet()}, ${esc(S.name)}</p>
-      <h1>Hôm nay mình học gì?</h1>
-      <p class="muted">Đang mở: <strong>${esc(C.title)}</strong> · ${esc(C.subtitle)}</p>
+      <div class="hero-copy">
+        <span class="hero-greet"><i class="live-dot"></i>${greet()}, ${esc(S.name)}</span>
+        <h1>Hôm nay mình học gì?</h1>
+        <p class="hero-sub">Đang theo học <strong>${esc(C.title)}</strong> <span class="sep">·</span> <span>${esc(C.subtitle)}</span></p>
+      </div>
+      <div class="hero-cta">
+        ${r ? `<a class="btn accent" href="#/learn/${r.id}">${icon('play', 13)} Tiếp tục bài ${r.no}</a>` : ''}
+        <a class="btn ghost" href="#/course">${icon('route', 15)} Xem lộ trình</a>
+      </div>
     </section>
 
-    ${courseShelf}
-
-    <div class="home-grid">
+    <div class="home-bento">
       ${cont}
-      <div class="card progress-card">
-        <div class="ring-wrap">${ring(p)}<div class="ring-label"><strong>${p}%</strong><span>hoàn thành</span></div></div>
-        <div class="progress-legend">
-          <div><strong>${done}</strong><span>đã học</span></div>
-          <div><strong>${C.items.length - done}</strong><span>còn lại</span></div>
+      <div class="bento-side">
+        <div class="card progress-card" style="--h:${C.hue}">
+          <div class="ring-wrap">${ring(p, 108, 9)}<div class="ring-label"><strong class="tabular">${p}%</strong><span>hoàn thành</span></div></div>
+          <div class="progress-breakdown">
+            <div class="pb-head"><strong>${esc(C.shortTitle || C.title)}</strong><span class="tabular">${done}/${C.items.length} mục</span></div>
+            <div class="pb-row"><span>${icon('video', 14)} Video bài giảng</span><strong class="tabular">${vDone}/${C.lessons.length}</strong></div>
+            <div class="pb-row"><span>${icon('code', 14)} Bài tập thực hành</span><strong class="tabular">${tasksDone(C)}/${C.allTasks.length}</strong></div>
+            <div class="pb-row"><span>${icon('help', 14)} Trắc nghiệm đạt</span><strong class="tabular">${qDone}/${qMods.length}</strong></div>
+          </div>
         </div>
-      </div>
-      <div class="card stats">
-        <div class="stat">
-          <span class="stat-ico warm">${icon('flame')}</span>
-          <div><strong>${st} ngày</strong><span>chuỗi học liên tiếp</span></div>
+
+        <div class="stats-grid">
+          <div class="card stat-tile">
+            <span class="stat-ico warm">${icon('flame', 18)}</span>
+            <div class="stat-val"><strong class="tabular">${st} ngày</strong><span>Chuỗi liên tiếp</span></div>
+          </div>
+          <div class="card stat-tile">
+            <span class="stat-ico">${icon('target', 18)}</span>
+            <div class="stat-val">
+              <strong class="tabular">${Math.floor(tSec / 60)}<small>/${S.goal}p</small></strong>
+              <span>Mục tiêu hôm nay</span>
+              ${bar(goalP)}
+            </div>
+          </div>
+          <div class="card stat-tile">
+            <span class="stat-ico">${icon('clock', 18)}</span>
+            <div class="stat-val"><strong class="tabular">${fmtDur(totalSec())}</strong><span>Tổng giờ tích lũy</span></div>
+          </div>
+          <a class="card stat-tile stat-tile-link" href="#/practice">
+            <span class="stat-ico">${icon('pencil', 18)}</span>
+            <div class="stat-val"><strong class="tabular">${tasksDone(C)}<small>/${C.allTasks.length}</small></strong><span>Bài tập khóa này ${icon('right', 12)}</span></div>
+          </a>
         </div>
-        <div class="stat">
-          <span class="stat-ico">${icon('target')}</span>
-          <div class="grow"><strong>${Math.floor(tSec / 60)}<small> / ${S.goal} phút</small></strong><span>mục tiêu hôm nay</span>${bar(goalP)}</div>
-        </div>
-        <div class="stat">
-          <span class="stat-ico">${icon('clock')}</span>
-          <div><strong>${fmtDur(totalSec())}</strong><span>tổng thời gian học</span></div>
-        </div>
-        <a class="stat stat-link" href="#/practice">
-          <span class="stat-ico">${icon('pencil')}</span>
-          <div><strong>${tasksDone(C)}<small> / ${C.allTasks.length} bài</small></strong><span>bài tập thực hành</span></div>
-        </a>
       </div>
     </div>
 
-    <section class="card">
-      <div class="section-head"><h2>Nhịp học 18 tuần gần đây</h2><span class="muted small">Tính chung toàn bộ các khóa trong góc học tập</span></div>
-      ${heatmap()}
+    ${courseShelf}
+
+    <section class="card heat-card">
+      <div class="section-head">
+        <div>
+          <h2>Nhịp độ học tập 24 tuần qua</h2>
+          <p class="muted small">Ghi nhận tự động thời gian học & bài hoàn thành trên cả ${COURSES.length} khóa</p>
+        </div>
+        <span class="pill-stat tabular">${activeDaysCount} ngày hoạt động</span>
+      </div>
+      ${heatmap(24)}
     </section>
 
-    <section>
-      <div class="section-head"><h2>Các chặng của ${esc(C.title)}</h2><a class="link" href="#/course">Xem toàn bộ ${icon('right', 15)}</a></div>
+    <section class="mods-section">
+      <div class="section-head">
+        <div>
+          <h2>Cấu trúc chặng · ${esc(C.title)}</h2>
+          <p class="muted small">${C.modules.length} chặng từ nền tảng đến thực chiến</p>
+        </div>
+        <a class="link" href="#/course">Mở lộ trình chi tiết ${icon('right', 15)}</a>
+      </div>
       <div class="mod-grid">${modules}</div>
     </section>`;
   }
@@ -1234,8 +1301,8 @@
         ${COURSES.map(c => `<button class="${c.id === C.id ? 'on' : ''}" data-action="switch-course" data-course="${c.id}" data-learn="1" title="Chuyển sang ${esc(c.title)}">${esc(c.badge)}</button>`).join('')}
       </div>
       <div class="l-top-right">
-        <div class="l-prog" title="Tiến độ khóa học">${ring(p, 36, 3.5)}<span class="mono">${p}%</span></div>
-        <span class="l-prog-text"><strong>${itemsDone(C)}/${C.items.length}</strong> bài học</span>
+        <div class="l-prog" title="Tiến độ khóa học">${ring(p, 34, 3.2)}<span class="tabular">${p}%</span></div>
+        <span class="l-prog-text"><strong class="tabular">${itemsDone(C)}/${C.items.length}</strong> bài học</span>
         <button class="l-icon" data-action="search" title="Tìm kiếm (Ctrl K)">${icon('search', 18)}</button>
         <button class="l-icon" data-action="theme" title="Đổi giao diện">${icon(dark ? 'sun' : 'moon', 18)}</button>
       </div>`;
@@ -2200,7 +2267,7 @@
   }
   function pomoRender() {
     const total = P.dur[P.mode], prog = 1 - P.left / total;
-    $('#pomoPill').innerHTML = `${icon('timer', 15)} <span class="mono">${mmss(P.left)}</span>`;
+    $('#pomoPill').innerHTML = `${icon('timer', 15)} <span class="tabular">${mmss(P.left)}</span>`;
     $('#pomoPill').classList.toggle('running', P.running);
     $('#pomoPill').classList.toggle('is-break', P.mode === 'break');
     $('#pomoPop').innerHTML = `
@@ -2208,10 +2275,10 @@
         <button class="${P.mode === 'focus' ? 'on' : ''}" data-action="pomo-mode" data-mode="focus">Tập trung · 25′</button>
         <button class="${P.mode === 'break' ? 'on' : ''}" data-action="pomo-mode" data-mode="break">Nghỉ · 5′</button>
       </div>
-      <div class="pomo-time mono">${mmss(P.left)}</div>
+      <div class="pomo-time tabular">${mmss(P.left)}</div>
       ${bar(Math.round(prog * 100))}
       <div class="pomo-ctrl">
-        <button class="btn" data-action="pomo-start">${icon(P.running ? 'pause' : 'play', 16)} ${P.running ? 'Tạm dừng' : 'Bắt đầu'}</button>
+        <button class="btn accent" data-action="pomo-start">${icon(P.running ? 'pause' : 'play', 16)} ${P.running ? 'Tạm dừng' : 'Bắt đầu'}</button>
         <button class="icon-btn" data-action="pomo-reset" title="Đặt lại">${icon('reset')}</button>
       </div>
       <p class="muted small">Thời gian tập trung được cộng vào nhịp học của bạn.</p>`;

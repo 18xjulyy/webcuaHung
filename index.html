@@ -15,7 +15,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -26,20 +26,26 @@
         <span class="brand-text"><strong>Góc học tập</strong><small id="brandSub">PHP 8 &amp; MySQL</small></span>
       </a>
 
-      <div class="course-switch" id="courseSwitch"></div>
-
-      <nav class="nav" id="nav"></nav>
-
-      <div class="side-progress">
-        <div class="side-progress-top">
-          <span>Tiến độ khóa học</span>
-          <strong id="sidePct">0%</strong>
-        </div>
-        <div class="bar"><i id="sideBar"></i></div>
-        <small id="sideCount">0/53 buổi</small>
+      <div class="side-group">
+        <div class="side-label">Menu chính</div>
+        <nav class="nav" id="nav"></nav>
       </div>
 
-      <p class="side-hint"><kbd>Ctrl</kbd> <kbd>K</kbd> để tìm nhanh</p>
+      <div class="course-switch" id="courseSwitch"></div>
+
+      <div class="side-foot">
+        <div class="side-progress">
+          <div class="side-progress-top">
+            <span>Tiến độ khóa đang mở</span>
+            <strong id="sidePct" class="tabular">0%</strong>
+          </div>
+          <div class="bar"><i id="sideBar"></i></div>
+          <div class="side-progress-meta">
+            <small id="sideCount">0/53 bài học</small>
+            <span class="side-kbd" title="Mở tìm kiếm nhanh"><kbd>Ctrl</kbd><kbd>K</kbd></span>
+          </div>
+        </div>
+      </div>
     </aside>
     <div class="scrim" data-action="menu"></div>
 
@@ -48,8 +54,8 @@
         <button class="icon-btn only-mobile" data-action="menu" aria-label="Mở menu" id="menuBtn"></button>
         <button class="search-trigger" data-action="search" id="searchBtn">
           <span class="search-ico"></span>
-          <span>Tìm buổi học, chủ đề, ghi chú…</span>
-          <kbd>Ctrl K</kbd>
+          <span>Tìm bài giảng, bài tập, chủ đề, ghi chú…</span>
+          <span class="search-kbd"><kbd>Ctrl</kbd><kbd>K</kbd></span>
         </button>
         <div class="topbar-right">
           <span class="chip" id="todayChip" title="Thời gian học hôm nay"></span>
