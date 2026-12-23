@@ -79,8 +79,8 @@
      ========================================================= */
   const LEVEL = { 'Dễ': 'easy', 'Vừa': 'mid', 'Khó': 'hard' };
   const FILE_BY_MOD = { m2: 'terminal.sh', m4: 'views/home.pug', m9: 'src/index.ts' };
-  const taskKind = t => (t.dom ? 'html' : t.tests ? 'js' : t.sql ? 'sql' : t.php ? 'php' : t.prompt ? 'prompt' : t.ps ? 'ps' : 'self');
-  const taskFile = (t, m) => t.file || (t.dom ? 'index.html' : t.sql ? 'query.sql' : t.php ? 'index.php' : t.prompt ? 'prompt.xml' : t.ps ? 'workflow.md' : FILE_BY_MOD[m.id] || 'bai-lam.js');
+  const taskKind = t => (t.psd ? 'psd' : t.dom ? 'html' : t.tests ? 'js' : t.sql ? 'sql' : t.php ? 'php' : t.prompt ? 'prompt' : t.ps ? 'ps' : 'self');
+  const taskFile = (t, m) => t.file || (t.psd ? 'thiet-ke.psd' : t.dom ? 'index.html' : t.sql ? 'query.sql' : t.php ? 'index.php' : t.prompt ? 'prompt.xml' : t.ps ? 'workflow.md' : FILE_BY_MOD[m.id] || 'bai-lam.js');
 
   const COURSES = [];
   const courseMap = new Map();
@@ -736,6 +736,572 @@
       `Kết quả: ${passed}/${results.length} chuẩn kỹ thuật đạt yêu cầu.`,
     ];
     return { results, logs };
+  }
+
+  /* =========================================================
+     BỘ GIẢI MÃ NHỊ PHÂN FILE .PSD & ẢNH XUẤT TỪ ADOBE PHOTOSHOP
+     Đọc trực tiếp Header, PPI, Hệ màu RGB/CMYK, Cây Layer, Smart Object,
+     Adjustment Layer, Layer Mask, Clipping Mask, Blend Mode & ảnh Preview
+     ========================================================= */
+  const PSD_COLOR_MODES = { 0: 'Bitmap', 1: 'Grayscale', 2: 'Indexed', 3: 'RGB', 4: 'CMYK', 7: 'Multichannel', 8: 'Duotone', 9: 'Lab' };
+  const PSD_BLENDS = {
+    'norm': 'Normal', 'diss': 'Dissolve', 'dark': 'Darken', 'mul ': 'Multiply', 'idiv': 'Color Burn',
+    'lbrn': 'Linear Burn', 'dkCl': 'Darker Color', 'lite': 'Lighten', 'scrn': 'Screen', 'div ': 'Color Dodge',
+    'lddg': 'Linear Dodge', 'lgCl': 'Lighter Color', 'over': 'Overlay', 'sLit': 'Soft Light', 'hLit': 'Hard Light',
+    'vLit': 'Vivid Light', 'lLit': 'Linear Light', 'pLit': 'Pin Light', 'hMix': 'Hard Mix', 'diff': 'Difference',
+    'smud': 'Exclusion', 'fsub': 'Subtract', 'fdiv': 'Divide', 'hue ': 'Hue', 'sat ': 'Saturation',
+    'colr': 'Color', 'lum ': 'Luminosity', 'pass': 'Pass Through',
+  };
+  const PSD_ADJS = {
+    'curv': 'Curves', 'levl': 'Levels', 'hue ': 'Hue/Saturation', 'hue2': 'Hue/Saturation',
+    'blnc': 'Color Balance', 'brit': 'Brightness/Contrast', 'vibA': 'Vibrance', 'expA': 'Exposure',
+    'bw  ': 'Black & White', 'phfl': 'Photo Filter', 'grdm': 'Gradient Map', 'selc': 'Selective Color',
+    'mixr': 'Channel Mixer', 'clrL': 'Color Lookup', 'nvrt': 'Invert', 'post': 'Posterize', 'thrs': 'Threshold',
+  };
+  const PSB_KEYS64 = new Set(['LMsk', 'Lr16', 'Lr32', 'Layr', 'Mt16', 'Mt32', 'Mtrn', 'Alph', 'FMsk', 'lnk2', 'FEid', 'FXid', 'PxSD']);
+
+  function parsePsdBuffer(arrayBuffer, fileName = 'design.psd', fileSize = 0) {
+    try {
+      const bytes = new Uint8Array(arrayBuffer);
+      const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      if (bytes.length < 26) return { error: 'File quá nhỏ, không phải định dạng Adobe Photoshop (.PSD).' };
+      const ascii = (off, len) => {
+        let s = '';
+        for (let i = 0; i < len && off + i < bytes.length; i++) s += String.fromCharCode(bytes[off + i]);
+        return s;
+      };
+      if (ascii(0, 4) !== '8BPS') return { error: 'Chữ ký file không phải 8BPS. Hãy lưu đúng định dạng Photoshop (*.PSD;*.PDD).' };
+      const version = dv.getUint16(4, false);
+      if (version !== 1 && version !== 2) return { error: `Phiên bản PSD không hỗ trợ (${version}).` };
+      const isPsb = version === 2;
+      const channels = dv.getUint16(12, false);
+      const height = dv.getUint32(14, false);
+      const width = dv.getUint32(18, false);
+      const depth = dv.getUint16(22, false);
+      const modeCode = dv.getUint16(24, false);
+      const colorMode = PSD_COLOR_MODES[modeCode] || `Mode(${modeCode})`;
+
+      let pos = 26;
+      const cmLen = dv.getUint32(pos, false);
+      pos += 4 + cmLen;
+
+      // 1. Image Resources (PPI & ICC Profile)
+      let ppi = 72, iccProfile = '';
+      if (pos + 4 <= bytes.length) {
+        const resLen = dv.getUint32(pos, false);
+        const resEnd = Math.min(bytes.length, pos + 4 + resLen);
+        let cur = pos + 4;
+        while (cur + 10 <= resEnd) {
+          const sig = ascii(cur, 4);
+          if (sig !== '8BIM') break;
+          const resId = dv.getUint16(cur + 4, false);
+          const nLen = bytes[cur + 6];
+          const nPad = (1 + nLen) + ((1 + nLen) % 2);
+          const dOff = cur + 6 + nPad;
+          if (dOff + 4 > resEnd) break;
+          const dLen = dv.getUint32(dOff, false);
+          const dStart = dOff + 4;
+          if (resId === 1005 && dStart + 4 <= resEnd) {
+            const fixedH = dv.getUint32(dStart, false);
+            if (fixedH > 0) ppi = Math.round(fixedH / 65536);
+          } else if (resId === 1039 && dLen > 0 && dStart < resEnd) {
+            const lim = Math.min(resEnd, dStart + Math.min(dLen, 600));
+            let prof = '';
+            for (let i = dStart; i < lim; i++) {
+              const c = bytes[i];
+              if (c >= 32 && c <= 126) prof += String.fromCharCode(c);
+            }
+            if (/sRGB/i.test(prof)) iccProfile = 'sRGB';
+            else if (/Adobe\s*RGB/i.test(prof)) iccProfile = 'Adobe RGB';
+            else if (/Display\s*P3/i.test(prof)) iccProfile = 'Display P3';
+            else if (/CMYK|SWOP|FOGRA|Coated|Japan/i.test(prof)) iccProfile = 'CMYK Profile';
+          }
+          cur = dStart + dLen + (dLen % 2);
+        }
+        pos = resEnd;
+      }
+
+      // 2. Layer and Mask Information
+      const rawLayers = [];
+      let lmEnd = pos;
+      const readLen = off => (isPsb ? Number(dv.getBigUint64(off, false)) : dv.getUint32(off, false));
+
+      function parseLayerRecords(startOff, endOff) {
+        if (startOff + 2 > endOff) return;
+        const rawCount = dv.getInt16(startOff, false);
+        const count = Math.abs(rawCount);
+        let c = startOff + 2;
+        for (let i = 0; i < count && c + 18 <= endOff; i++) {
+          const top = dv.getInt32(c, false), left = dv.getInt32(c + 4, false);
+          const bottom = dv.getInt32(c + 8, false), right = dv.getInt32(c + 12, false);
+          const numCh = dv.getUint16(c + 16, false);
+          c += 18 + numCh * (isPsb ? 10 : 6);
+          if (c + 16 > endOff) break;
+          const blendKey = ascii(c + 4, 4);
+          const blendMode = PSD_BLENDS[blendKey] || blendKey.trim();
+          const opacity = Math.round((bytes[c + 8] / 255) * 100);
+          const clipping = bytes[c + 9] === 1;
+          const flags = bytes[c + 10];
+          const visible = (flags & 2) === 0;
+          const extraLen = dv.getUint32(c + 12, false);
+          c += 16;
+          const extraEnd = Math.min(endOff, c + extraLen);
+
+          // Mask Data: 4B len + 16B rect + 1B defaultColor (c+20) + 1B flags (c+21)
+          let hasLayerMask = false;
+          if (c + 4 <= extraEnd) {
+            const maskLen = dv.getUint32(c, false);
+            if (maskLen >= 20 && c + 22 <= extraEnd) {
+              const mFlags = bytes[c + 21];
+              hasLayerMask = (mFlags & 2) === 0;
+            }
+            c += 4 + maskLen;
+          }
+          // Blending Ranges
+          if (c + 4 <= extraEnd) {
+            const brLen = dv.getUint32(c, false);
+            c += 4 + brLen;
+          }
+          // Pascal Name (4-byte padded)
+          let name = `Layer ${i + 1}`;
+          if (c < extraEnd) {
+            const nLen = bytes[c];
+            if (nLen > 0 && c + 1 + nLen <= extraEnd) {
+              try {
+                name = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(c + 1, c + 1 + nLen));
+              } catch {
+                name = ascii(c + 1, nLen);
+              }
+            }
+            c += ((1 + nLen + 3) & ~3);
+          }
+
+          // Additional Layer Info Blocks
+          let kind = 'pixel', adjType = null;
+          let isSmartObject = false, isText = false, isGroup = false, isGroupEnd = false;
+          let hasVectorMask = false, hasLayerStyle = false, isFill = false, isShape = false;
+
+          while (c + 12 <= extraEnd) {
+            const sig = ascii(c, 4);
+            if (sig !== '8BIM' && sig !== '8B64') break;
+            const key = ascii(c + 4, 4);
+            const is64 = isPsb && PSB_KEYS64.has(key);
+            if (c + (is64 ? 16 : 12) > extraEnd) break;
+            const bLen = is64 ? Number(dv.getBigUint64(c + 8, false)) : dv.getUint32(c + 8, false);
+            const bStart = c + (is64 ? 16 : 12);
+
+            if (key === 'luni' && bStart + 4 <= extraEnd) {
+              const uChars = dv.getUint32(bStart, false);
+              if (uChars > 0 && uChars < 512 && bStart + 4 + uChars * 2 <= extraEnd) {
+                let uStr = '';
+                for (let u = 0; u < uChars; u++) {
+                  const code = dv.getUint16(bStart + 4 + u * 2, false);
+                  if (code !== 0) uStr += String.fromCharCode(code);
+                }
+                if (uStr) name = uStr;
+              }
+            } else if (key === 'SoLd' || key === 'PlLd' || key === 'SoLE') {
+              isSmartObject = true; kind = 'smartObject';
+            } else if (key === 'TySh') {
+              isText = true; kind = 'text';
+            } else if (key === 'vmsk' || key === 'vsms') {
+              hasVectorMask = true;
+            } else if (key === 'vogk' || key === 'vstk') {
+              isShape = true; if (kind === 'pixel') kind = 'shape';
+            } else if ((key === 'lsct' || key === 'lsdk') && bStart + 4 <= extraEnd) {
+              const secType = dv.getUint32(bStart, false);
+              if (secType === 1 || secType === 2) { isGroup = true; kind = 'group'; }
+              else if (secType === 3) { isGroupEnd = true; }
+            } else if (PSD_ADJS[key]) {
+              adjType = PSD_ADJS[key]; kind = 'adjustment';
+            } else if (key === 'SoCo' || key === 'GdFl' || key === 'PtFl') {
+              isFill = true; if (kind === 'pixel') kind = 'fill';
+            } else if (key === 'lfx2' || key === 'lrFX') {
+              hasLayerStyle = true;
+            }
+
+            let next = bStart + ((bLen + 1) & ~1);
+            if (next + 2 <= extraEnd && ascii(next, 4) !== '8BIM' && ascii(next, 4) !== '8B64' &&
+                (ascii(next + 2, 4) === '8BIM' || ascii(next + 2, 4) === '8B64')) {
+              next += 2;
+            }
+            if (next <= c) break;
+            c = next;
+          }
+
+          c = extraEnd;
+          if (!isGroupEnd) {
+            rawLayers.push({
+              name, kind, adjType, blendMode, opacity, clipping, visible,
+              isSmartObject, isText, isGroup, isShape, isFill,
+              hasLayerMask, hasVectorMask, hasLayerStyle,
+              w: Math.max(0, right - left), h: Math.max(0, bottom - top),
+            });
+          }
+        }
+      }
+
+      if (pos + (isPsb ? 8 : 4) <= bytes.length) {
+        const lmLen = readLen(pos);
+        const lmStart = pos + (isPsb ? 8 : 4);
+        lmEnd = Math.min(bytes.length, lmStart + lmLen);
+        if (lmLen > 0 && lmStart + (isPsb ? 8 : 4) <= lmEnd) {
+          const liLen = readLen(lmStart);
+          const liStart = lmStart + (isPsb ? 8 : 4);
+          const liEnd = Math.min(lmEnd, liStart + liLen);
+          if (liLen > 0) parseLayerRecords(liStart, liEnd);
+
+          // Fallback for 16-bit / 32-bit documents storing layers in global Lr16 / Lr32
+          if (!rawLayers.length) {
+            let g = liEnd;
+            if (g + 4 <= lmEnd) {
+              const gmLen = dv.getUint32(g, false);
+              g += 4 + gmLen;
+            }
+            while (g + 12 <= lmEnd) {
+              const sig = ascii(g, 4);
+              if (sig !== '8BIM' && sig !== '8B64') break;
+              const key = ascii(g + 4, 4);
+              const is64 = isPsb && PSB_KEYS64.has(key);
+              const bLen = is64 ? Number(dv.getBigUint64(g + 8, false)) : dv.getUint32(g + 8, false);
+              const bStart = g + (is64 ? 16 : 12);
+              if (key === 'Lr16' || key === 'Lr32' || key === 'Layr') {
+                parseLayerRecords(bStart, Math.min(lmEnd, bStart + bLen));
+                break;
+              }
+              g = bStart + ((bLen + 3) & ~3);
+            }
+          }
+        }
+      }
+
+      const layers = rawLayers.reverse(); // Top-to-bottom order like Photoshop UI
+      // If flattened PSD has 0 layer records, represent Background as 1 pixel layer
+      const effectiveLayers = layers.length ? layers : [{
+        name: 'Background (Flattened)', kind: 'pixel', adjType: null, blendMode: 'Normal',
+        opacity: 100, clipping: false, visible: true, isSmartObject: false, isText: false,
+        isGroup: false, isShape: false, isFill: false, hasLayerMask: false, hasVectorMask: false,
+        hasLayerStyle: false, w: width, h: height,
+      }];
+
+      // 3. Decode Merged Composite Preview onto Canvas (8-bit Raw or PackBits RLE)
+      let previewUrl = null;
+      if (typeof document !== 'undefined' && depth === 8 && lmEnd + 2 <= bytes.length && width > 0 && height > 0 && width * height <= 36000000) {
+        try {
+          const comp = dv.getUint16(lmEnd, false);
+          let pOff = lmEnd + 2;
+          const needCh = modeCode === 4 ? Math.min(4, channels) : modeCode === 3 ? Math.min(4, channels) : 1;
+          const planeSize = width * height;
+          const planes = [];
+          if (comp === 0 && pOff + needCh * planeSize <= bytes.length) {
+            for (let ch = 0; ch < needCh; ch++) {
+              planes.push(bytes.subarray(pOff + ch * planeSize, pOff + (ch + 1) * planeSize));
+            }
+          } else if (comp === 1) {
+            const totalRows = channels * height;
+            const rowBytes = isPsb ? 4 : 2;
+            if (pOff + totalRows * rowBytes <= bytes.length) {
+              const counts = new Uint32Array(totalRows);
+              for (let r = 0; r < totalRows; r++) {
+                counts[r] = isPsb ? dv.getUint32(pOff + r * 4, false) : dv.getUint16(pOff + r * 2, false);
+              }
+              pOff += totalRows * rowBytes;
+              for (let ch = 0; ch < channels; ch++) {
+                const need = ch < needCh;
+                const plane = need ? new Uint8Array(planeSize) : null;
+                let dst = 0;
+                for (let y = 0; y < height; y++) {
+                  const rowLen = counts[ch * height + y];
+                  const rowEnd = Math.min(bytes.length, pOff + rowLen);
+                  if (need) {
+                    while (pOff < rowEnd && dst < planeSize) {
+                      let n = bytes[pOff++];
+                      if (n > 127) n -= 256;
+                      if (n >= 0) {
+                        const cnt = n + 1;
+                        for (let k = 0; k < cnt && pOff < rowEnd && dst < planeSize; k++) plane[dst++] = bytes[pOff++];
+                      } else if (n !== -128) {
+                        const cnt = 1 - n, val = pOff < rowEnd ? bytes[pOff++] : 0;
+                        for (let k = 0; k < cnt && dst < planeSize; k++) plane[dst++] = val;
+                      }
+                    }
+                  }
+                  pOff = rowEnd;
+                }
+                if (need) planes.push(plane);
+              }
+            }
+          }
+          if (planes.length) {
+            const cv = document.createElement('canvas');
+            if (cv && typeof cv.getContext === 'function') {
+              const maxSide = 760;
+              const scale = Math.min(1, maxSide / Math.max(width, height));
+              const dw = Math.max(1, Math.round(width * scale)), dh = Math.max(1, Math.round(height * scale));
+              cv.width = dw; cv.height = dh;
+              const ctx = cv.getContext('2d');
+              if (ctx) {
+                const img = ctx.createImageData(dw, dh);
+                const out = img.data;
+                for (let y = 0; y < dh; y++) {
+                  const sy = Math.min(height - 1, Math.floor(y / scale));
+                  for (let x = 0; x < dw; x++) {
+                    const sx = Math.min(width - 1, Math.floor(x / scale));
+                    const idx = sy * width + sx, o = (y * dw + x) * 4;
+                    if (modeCode === 4 && planes.length >= 4) {
+                      // Photoshop CMYK: 0 = 100% ink, 255 = 0% ink
+                      const c = planes[0][idx] / 255, m = planes[1][idx] / 255, yv = planes[2][idx] / 255, k = planes[3][idx] / 255;
+                      out[o] = Math.round(255 * c * k);
+                      out[o + 1] = Math.round(255 * m * k);
+                      out[o + 2] = Math.round(255 * yv * k);
+                      out[o + 3] = 255;
+                    } else if (modeCode === 3 && planes.length >= 3) {
+                      out[o] = planes[0][idx];
+                      out[o + 1] = planes[1][idx];
+                      out[o + 2] = planes[2][idx];
+                      out[o + 3] = (planes.length >= 4 && rawLayers.length) ? planes[3][idx] : 255;
+                    } else {
+                      const g = planes[0][idx];
+                      out[o] = g; out[o + 1] = g; out[o + 2] = g; out[o + 3] = 255;
+                    }
+                  }
+                }
+                ctx.putImageData(img, 0, 0);
+                previewUrl = cv.toDataURL('image/png');
+              }
+            }
+          }
+        } catch { /* bỏ qua nếu ảnh preview nén định dạng đặc biệt */ }
+      }
+
+      const adjustments = effectiveLayers.filter(l => l.adjType).map(l => l.adjType);
+      const blendModes = [...new Set(effectiveLayers.map(l => l.blendMode).filter(b => b && b !== 'Normal' && b !== 'Pass Through'))];
+
+      return {
+        isPsd: true,
+        ext: isPsb ? 'psb' : 'psd',
+        fileName,
+        fileSize: fileSize || bytes.length,
+        sizeKb: Math.round((fileSize || bytes.length) / 1024),
+        width, height, ppi, depth, colorMode, channels, iccProfile,
+        hasTransparency: channels >= 4 && modeCode === 3,
+        layers: effectiveLayers,
+        hasRealLayers: layers.length > 0,
+        layerCount: effectiveLayers.length,
+        contentLayerCount: effectiveLayers.filter(l => !l.isGroup).length,
+        smartObjects: effectiveLayers.filter(l => l.isSmartObject).length,
+        adjustments,
+        adjustmentCount: adjustments.length,
+        textLayers: effectiveLayers.filter(l => l.isText).length,
+        groups: effectiveLayers.filter(l => l.isGroup).length,
+        layerMasks: effectiveLayers.filter(l => l.hasLayerMask).length,
+        vectorMasks: effectiveLayers.filter(l => l.hasVectorMask).length,
+        anyMasks: effectiveLayers.filter(l => l.hasLayerMask || l.hasVectorMask).length,
+        clippingMasks: effectiveLayers.filter(l => l.clipping).length,
+        layerStyles: effectiveLayers.filter(l => l.hasLayerStyle).length,
+        blendModes,
+        previewUrl,
+      };
+    } catch (err) {
+      return { error: 'Không đọc được cấu trúc file PSD: ' + (err.message || String(err)) };
+    }
+  }
+
+  function parseRasterImageFile(file) {
+    return new Promise(resolve => {
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const width = img.naturalWidth, height = img.naturalHeight;
+        let hasTransparency = false, cornerTransparent = false;
+        try {
+          const sw = Math.min(240, width), sh = Math.min(240, height);
+          const cv = document.createElement('canvas');
+          cv.width = sw; cv.height = sh;
+          const ctx = cv.getContext('2d');
+          ctx.drawImage(img, 0, 0, sw, sh);
+          const data = ctx.getImageData(0, 0, sw, sh).data;
+          let transPixels = 0;
+          for (let i = 3; i < data.length; i += 4) if (data[i] < 240) transPixels++;
+          hasTransparency = transPixels > (sw * sh * 0.02);
+          const corners = [3, (sw - 1) * 4 + 3, (sh - 1) * sw * 4 + 3, (sh * sw - 1) * 4];
+          cornerTransparent = corners.filter(idx => data[idx] < 200).length >= 2;
+        } catch { /* ignore */ }
+        resolve({
+          isPsd: false,
+          ext: ext === 'jpeg' ? 'jpg' : ext,
+          fileName: file.name,
+          fileSize: file.size,
+          sizeKb: Math.round(file.size / 1024),
+          width, height, ppi: 72, depth: 8, colorMode: 'RGB', channels: hasTransparency ? 4 : 3,
+          iccProfile: 'sRGB',
+          hasTransparency,
+          cornerTransparent,
+          layers: [],
+          hasRealLayers: false,
+          layerCount: 1,
+          contentLayerCount: 1,
+          smartObjects: 0, adjustments: [], adjustmentCount: 0, textLayers: 0,
+          groups: 0, layerMasks: 0, vectorMasks: 0, anyMasks: 0, clippingMasks: 0,
+          layerStyles: 0, blendModes: [],
+          previewUrl: url,
+        });
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve({ error: 'Không thể đọc file ảnh này. Hãy chọn đúng file .PSD, .PNG, .JPG hoặc .WEBP.' });
+      };
+      img.src = url;
+    });
+  }
+
+  function gradePsdSubmission(doc, spec) {
+    if (!doc) return { error: 'Bạn chưa chọn file thiết kế từ Adobe Photoshop. Hãy kéo-thả file .PSD (hoặc .PNG/.JPG) vào khung bên trên.' };
+    if (doc.error) return { error: doc.error };
+    const results = spec.checks.map(([label, expr, hint]) => {
+      try {
+        const ok = !!new Function('d', `return (${expr});`)(doc);
+        return { ok, error: ok ? null : hint, label };
+      } catch (err) {
+        return { ok: false, error: String(err), label };
+      }
+    });
+    const passed = results.filter(r => r.ok).length;
+    const logs = [
+      `[Photoshop File Inspector] ${doc.fileName} (${doc.sizeKb.toLocaleString('en-US')} KB)`,
+      `• Thông số: ${doc.width} × ${doc.height} px · Hệ màu ${doc.colorMode} (${doc.depth}-bit) · ${doc.ppi} PPI${doc.iccProfile ? ' · ' + doc.iccProfile : ''}`,
+      doc.isPsd
+        ? `• Cấu trúc PSD: ${doc.layerCount} mục (${doc.groups} Group · ${doc.smartObjects} Smart Object · ${doc.textLayers} Type · ${doc.adjustmentCount} Adjustment · ${doc.anyMasks} Mask · ${doc.clippingMasks} Clipping)`
+        : `• Ảnh xuất phẳng (.${doc.ext.toUpperCase()}): ${doc.hasTransparency ? 'Có nền trong suốt (Alpha)' : 'Không có kênh trong suốt'}`,
+      ...results.map((r, i) => `${r.ok ? '✓' : '✗'} Tiêu chí ${i + 1}: ${r.label}${r.ok ? '' : ' → ' + r.error}`),
+      `Kết quả: ${passed}/${results.length} tiêu chí kỹ thuật Photoshop đạt chuẩn.`,
+    ];
+    return { results, logs };
+  }
+
+  /* Tạo nhanh bộ ảnh mẫu chất lượng cao (1200x1200 PNG) để học viên tải về mở ngay trên Photoshop */
+  function downloadPsSample(preset) {
+    const cv = document.createElement('canvas');
+    cv.width = 1200; cv.height = 1200;
+    const ctx = cv.getContext('2d');
+    let filename = 'nguyen-lieu-photoshop.png';
+
+    if (preset === 'product') {
+      filename = 'chai-nuoc-hoa-studio.png';
+      // Phông nền màu xanh ngọc đồng nhất để dễ tập tách nền Pen Tool / Select & Mask
+      const bg = ctx.createLinearGradient(0, 0, 1200, 1200);
+      bg.addColorStop(0, '#1e7f74'); bg.addColorStop(1, '#12534c');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, 1200, 1200);
+      // Bóng sàn
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath(); ctx.ellipse(600, 980, 230, 42, 0, 0, Math.PI * 2); ctx.fill();
+      // Thân chai nước hoa thủy tinh cạnh sắc nét
+      const body = ctx.createLinearGradient(390, 380, 810, 950);
+      body.addColorStop(0, '#fde68a'); body.addColorStop(0.5, '#f59e0b'); body.addColorStop(1, '#b45309');
+      ctx.fillStyle = body;
+      ctx.beginPath(); ctx.roundRect(400, 390, 400, 560, 36); ctx.fill();
+      // Highlight cạnh kính
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath(); ctx.roundRect(428, 415, 42, 510, 18); ctx.fill();
+      // Cổ chai & nắp kim loại đen vàng
+      ctx.fillStyle = '#d97706'; ctx.fillRect(545, 320, 110, 70);
+      const cap = ctx.createLinearGradient(500, 180, 700, 320);
+      cap.addColorStop(0, '#334155'); cap.addColorStop(0.5, '#0f172a'); cap.addColorStop(1, '#1e293b');
+      ctx.fillStyle = cap;
+      ctx.beginPath(); ctx.roundRect(495, 185, 210, 138, 16); ctx.fill();
+      // Nhãn chai sang trọng
+      ctx.fillStyle = '#fffbeb'; ctx.fillRect(465, 535, 270, 250);
+      ctx.strokeStyle = '#b45309'; ctx.lineWidth = 4; ctx.strokeRect(480, 550, 240, 220);
+      ctx.fillStyle = '#1e293b'; ctx.textAlign = 'center';
+      ctx.font = 'bold 42px Georgia, serif'; ctx.fillText('LUMIÈRE', 600, 645);
+      ctx.font = '22px sans-serif'; ctx.fillText('EAU DE PARFUM', 600, 690);
+      ctx.font = '18px monospace'; ctx.fillText('100 ML · PARIS', 600, 735);
+    } else if (preset === 'flare-black') {
+      filename = 'anh-sang-flare-nen-den.png';
+      // Nền đen tuyền #000000 chuẩn để thực hành chế độ hòa trộn Screen / Linear Dodge
+      ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, 1200, 1200);
+      const g1 = ctx.createRadialGradient(600, 560, 10, 600, 560, 520);
+      g1.addColorStop(0, 'rgba(255,250,220,1)');
+      g1.addColorStop(0.2, 'rgba(255,180,70,0.82)');
+      g1.addColorStop(0.55, 'rgba(234,88,12,0.28)');
+      g1.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g1; ctx.fillRect(0, 0, 1200, 1200);
+      // Tia sáng ngang anamorphic
+      const g2 = ctx.createRadialGradient(600, 560, 5, 600, 560, 580);
+      g2.addColorStop(0, 'rgba(255,255,255,0.95)');
+      g2.addColorStop(0.4, 'rgba(56,189,248,0.45)');
+      g2.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.save(); ctx.translate(600, 560); ctx.scale(1, 0.08); ctx.translate(-600, -560);
+      ctx.fillStyle = g2; ctx.fillRect(0, 0, 1200, 1200); ctx.restore();
+    } else if (preset === 'signature-white') {
+      filename = 'chu-ky-muc-nen-trang.png';
+      // Nền giấy trắng tinh #FFFFFF để thực hành chế độ hòa trộn Multiply
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 1200, 1200);
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 14; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(220, 660);
+      ctx.bezierCurveTo(280, 420, 420, 420, 390, 650);
+      ctx.bezierCurveTo(370, 740, 520, 500, 590, 610);
+      ctx.bezierCurveTo(640, 690, 740, 470, 830, 590);
+      ctx.bezierCurveTo(890, 660, 960, 550, 1020, 570);
+      ctx.stroke();
+      ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(280, 725); ctx.quadraticCurveTo(620, 675, 980, 705); ctx.stroke();
+      ctx.fillStyle = '#1e293b'; ctx.font = 'italic 44px Georgia, serif'; ctx.textAlign = 'center';
+      ctx.fillText('Hung Studio Signature · Limited Edition', 600, 820);
+    } else if (preset === 'portrait') {
+      filename = 'chan-dung-luyen-retouch.png';
+      const bg = ctx.createRadialGradient(600, 500, 100, 600, 600, 800);
+      bg.addColorStop(0, '#334155'); bg.addColorStop(1, '#0f172a');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, 1200, 1200);
+      // Cổ & vai
+      ctx.fillStyle = '#d99b78'; ctx.beginPath(); ctx.roundRect(490, 760, 220, 220, 40); ctx.fill();
+      ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.ellipse(600, 1140, 420, 230, 0, Math.PI, 0); ctx.fill();
+      // Khuôn mặt với chuyển sáng Dodge & Burn + khuyết điểm mẫu để tập Spot Healing
+      const skin = ctx.createRadialGradient(540, 480, 40, 600, 540, 320);
+      skin.addColorStop(0, '#f7cbb2'); skin.addColorStop(0.55, '#e6a986'); skin.addColorStop(1, '#b97755');
+      ctx.fillStyle = skin;
+      ctx.beginPath(); ctx.ellipse(600, 540, 240, 310, 0, 0, Math.PI * 2); ctx.fill();
+      // Tóc
+      ctx.fillStyle = '#1c1917';
+      ctx.beginPath(); ctx.ellipse(600, 330, 255, 165, 0, Math.PI, 0); ctx.fill();
+      // Các đốm mụn mẫu để tập nhặt sạch bằng Spot Healing / Clone Stamp trên Blank Layer
+      [[490, 470, 9], [530, 515, 7], [685, 495, 10], [650, 610, 8], [555, 665, 7], [620, 410, 8]].forEach(([x, y, r]) => {
+        ctx.fillStyle = 'rgba(165, 58, 42, 0.72)';
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      });
+    } else {
+      // 'landscape-clean': Phong cảnh + biển báo thừa để tập xóa vật thể & ghép bối cảnh
+      filename = 'boi-canh-thien-nhien.png';
+      const sky = ctx.createLinearGradient(0, 0, 0, 760);
+      sky.addColorStop(0, '#0284c7'); sky.addColorStop(0.6, '#7dd3fc'); sky.addColorStop(1, '#fef3c7');
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, 1200, 760);
+      // Mặt trời
+      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(900, 240, 75, 0, Math.PI * 2); ctx.fill();
+      // Dãy núi xa
+      ctx.fillStyle = '#334155';
+      ctx.beginPath(); ctx.moveTo(0, 760); ctx.lineTo(280, 430); ctx.lineTo(560, 680); ctx.lineTo(860, 390); ctx.lineTo(1200, 700); ctx.lineTo(1200, 760); ctx.closePath(); ctx.fill();
+      // Thảm cỏ & mặt bục đá tiền cảnh
+      const grass = ctx.createLinearGradient(0, 740, 0, 1200);
+      grass.addColorStop(0, '#15803d'); grass.addColorStop(1, '#052e16');
+      ctx.fillStyle = grass; ctx.fillRect(0, 740, 1200, 460);
+      // Vật thể thừa (biển báo đỏ + cột điện) để luyện xóa vật thể hoặc ghép sản phẩm đè lên
+      ctx.fillStyle = '#52525b'; ctx.fillRect(288, 610, 18, 250);
+      ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.roundRect(225, 535, 144, 95, 12); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 24px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('XÓA BỎ', 297, 592);
+    }
+
+    cv.toBlob(blob => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      toast(`Đã tải ảnh mẫu: ${filename} — Mở ngay trong Photoshop nhé!`);
+    }, 'image/png');
   }
 
   /* =========================================================
@@ -1469,11 +2035,11 @@
 
   /* ---------- Bài tập (không gian làm bài 3 cột) ---------- */
   const wsState = {};
-  const wsGet = id => (wsState[id] ||= { results: null, error: null, logs: [], tab: 'content', sqlOut: null });
+  const wsGet = id => (wsState[id] ||= { results: null, error: null, logs: [], tab: 'content', sqlOut: null, psdDoc: null, selfMode: false });
 
   function starterFor(t, m) {
     const kind = taskKind(t);
-    if (kind === 'self') {
+    if (kind === 'self' || kind === 'psd') {
       if (t.starter) return t.starter;
       const f = taskFile(t, m);
       return f.endsWith('.sh') ? '# Ghi lại các lệnh bạn đã chạy\n' : f.endsWith('.pug') ? '//- Bài làm của bạn\n' : '// Bài làm của bạn (ghi lại code đã viết trong dự án)\n';
@@ -1485,6 +2051,7 @@
   const gutter = code => Array.from({ length: code.split('\n').length }, (_, i) => i + 1).join('\n');
   const specsOf = t => {
     const kind = taskKind(t);
+    if (kind === 'psd') return t.psd.checks.map(([label]) => ({ name: label }));
     if (kind === 'html') return t.dom.map(([label]) => ({ name: label }));
     if (kind === 'sql') return t.sql.checks.map(([label]) => ({ name: label }));
     if (kind === 'php') return t.php.map(([label]) => ({ name: label }));
@@ -1492,6 +2059,96 @@
     if (kind === 'ps') return t.ps.map(([label]) => ({ name: label }));
     return t.tests.map(([expr, exp]) => ({ name: expr, exp }));
   };
+
+  function psdStudioHtml(t, st) {
+    const doc = st.psdDoc;
+    const accept = t.psd.accept || '.psd,.psb,.png,.jpg,.jpeg,.webp';
+    const formatLabel = t.psd.formatLabel || 'File gốc .PSD (khuyên dùng) hoặc ảnh .PNG / .JPG';
+
+    if (!doc) {
+      return `
+      <div class="ps-studio">
+        <div class="ps-studio-bar">
+          <span class="ps-chip-brand">Ps</span>
+          <span class="ps-bar-title">Xưởng chấm thiết kế Adobe Photoshop</span>
+          <span class="ps-bar-sub">${esc(formatLabel)}</span>
+        </div>
+        <div class="ps-dropzone" data-drop-task="${t.id}">
+          <input type="file" class="ps-file-input" id="psFile-${t.id}" data-ps-task="${t.id}" accept="${esc(accept)}" hidden />
+          <div class="ps-drop-ico">${icon('layers', 30)}</div>
+          <h3>Kéo & thả file vừa thiết kế từ Photoshop vào đây</h3>
+          <p class="muted">Mở phần mềm <b>Adobe Photoshop</b> trên máy của bạn, thực hiện theo các bước bên trái, bấm <b>Ctrl + S</b> lưu file <code>.PSD</code> (hoặc xuất ảnh theo đề bài) rồi thả vào khung này để hệ thống tự động soi cây Layer & chấm điểm.</p>
+          <div class="ps-drop-actions">
+            <label class="btn accent" for="psFile-${t.id}">${icon('upload', 15)} Chọn file từ máy tính</label>
+          </div>
+          <div class="ps-drop-formats">
+            <span>Đọc trực tiếp trên trình duyệt · Không tải file lên mạng</span>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    const kindBadge = l => {
+      if (l.isGroup) return '<span class="pl-tag grp">Group</span>';
+      if (l.isSmartObject) return '<span class="pl-tag so">Smart Obj</span>';
+      if (l.isText) return '<span class="pl-tag txt">Chữ T</span>';
+      if (l.adjType) return `<span class="pl-tag adj">${esc(l.adjType)}</span>`;
+      if (l.isShape) return '<span class="pl-tag shp">Shape</span>';
+      if (l.isFill) return '<span class="pl-tag fil">Fill</span>';
+      return '<span class="pl-tag pix">Pixel</span>';
+    };
+
+    return `
+      <div class="ps-studio has-doc">
+        <div class="ps-studio-bar">
+          <span class="ps-chip-brand">Ps</span>
+          <strong class="ps-doc-name">${esc(doc.fileName)}</strong>
+          <span class="ps-bar-sub tabular">${doc.sizeKb.toLocaleString('en-US')} KB</span>
+          <div class="ps-bar-btns">
+            <input type="file" class="ps-file-input" id="psFile-${t.id}" data-ps-task="${t.id}" accept="${esc(accept)}" hidden />
+            <label class="btn ghost sm" for="psFile-${t.id}">${icon('upload', 13)} Đổi file mới</label>
+            <button class="l-icon sm" data-action="ps-clear" data-id="${t.id}" title="Gỡ file hiện tại">${icon('x', 15)}</button>
+          </div>
+        </div>
+
+        <div class="ps-inspector" data-drop-task="${t.id}">
+          <div class="ps-preview-col">
+            <div class="ps-checker">
+              ${doc.previewUrl
+                ? `<img src="${doc.previewUrl}" alt="${esc(doc.fileName)}" />`
+                : `<div class="ps-no-prev">${icon('layers', 28)}<span>Đã đọc đầy đủ cấu trúc ${doc.layerCount} Layer của file .PSD</span><small>(Bật Maximize Compatibility khi lưu trong Photoshop nếu muốn hiện thêm ảnh thu nhỏ)</small></div>`}
+            </div>
+            <div class="ps-telemetry">
+              <div><span>Kích thước</span><strong class="tabular">${doc.width} × ${doc.height} px</strong></div>
+              <div><span>Hệ màu</span><strong>${esc(doc.colorMode)} · ${doc.depth}-bit</strong></div>
+              <div><span>Độ phân giải</span><strong class="tabular">${doc.ppi} PPI</strong></div>
+              <div><span>Số lượng</span><strong class="tabular">${doc.isPsd ? doc.layerCount + ' Layers' : '.' + doc.ext.toUpperCase()}</strong></div>
+            </div>
+          </div>
+
+          <div class="ps-layers-col">
+            <div class="ps-layers-head">
+              <span>${icon('layers', 14)} Bảng Layers đọc từ file</span>
+              ${doc.isPsd ? `<small class="tabular">${doc.smartObjects} Smart · ${doc.anyMasks} Mask</small>` : '<small>Ảnh xuất phẳng</small>'}
+            </div>
+            ${doc.isPsd ? `<ul class="ps-layer-list">
+              ${doc.layers.map(l => `<li class="ps-layer-row ${l.visible ? '' : 'is-hidden'}">
+                <span class="pl-vis" title="${l.visible ? 'Đang hiển thị' : 'Đang ẩn'}">${icon('eye', 13)}</span>
+                ${l.clipping ? '<span class="pl-clip" title="Clipping Mask (Ctrl+Alt+G)">↳</span>' : ''}
+                ${kindBadge(l)}
+                <span class="pl-name" title="${esc(l.name)}">${esc(l.name)}</span>
+                ${l.hasLayerMask ? '<span class="pl-mask" title="Có Layer Mask">Mask</span>' : ''}
+                ${l.hasVectorMask ? '<span class="pl-mask vec" title="Có Vector Mask (Pen Tool)">Path</span>' : ''}
+                <span class="pl-blend">${l.blendMode !== 'Normal' && l.blendMode !== 'Pass Through' ? esc(l.blendMode) : ''}${l.opacity < 100 ? ` ${l.opacity}%` : ''}</span>
+              </li>`).join('')}
+            </ul>` : `<div class="ps-flat-note">
+              <p>Đây là file ảnh xuất phẳng (<code>.${esc(doc.ext)}</code>) nên không chứa cây Layer bên trong.</p>
+              <p class="muted small">${doc.hasTransparency ? '✓ Phát hiện có kênh nền trong suốt (Alpha Channel).' : '• Ảnh nền đặc (không có kênh trong suốt).'}</p>
+            </div>`}
+          </div>
+        </div>
+      </div>`;
+  }
 
   function stageTask(it) {
     const t = it.task, m = it.module, C = it.course, kind = taskKind(t), st = wsGet(t.id);
@@ -1506,22 +2163,32 @@
       return `<a href="#/learn/v${n}">Buổi ${l ? l.num : n}</a>`;
     }).join('');
 
+    const sampleBtns = (t.psd && Array.isArray(t.psd.samples) && t.psd.samples.length) ? `
+      <div class="ps-samples">
+        <div class="ps-samples-head">${icon('download', 15)}<span>Nguyên liệu ảnh mẫu để mở trong Photoshop</span></div>
+        <div class="ps-samples-btns">
+          ${t.psd.samples.map(([preset, label]) => `<button class="btn ghost sm" data-action="ps-sample" data-preset="${esc(preset)}">${icon('download', 13)} ${esc(label)}</button>`).join('')}
+        </div>
+      </div>` : '';
+
     const content = `
       <div class="ws-doc">
         <h1>${esc(t.title)} ${saveBtn(it)}</h1>
-        <div class="ws-meta">${levelBadge(t)}${kind !== 'self' ? `<span class="auto-badge">${icon('code', 12)} Chấm tự động</span>` : '<span class="auto-badge muted-badge">Tự kiểm tra</span>'}<span class="muted small">Bài ${it.no}</span></div>
+        <div class="ws-meta">${levelBadge(t)}${kind === 'psd' ? `<span class="auto-badge">${icon('layers', 12)} Chấm file .PSD tự động</span>` : kind !== 'self' ? `<span class="auto-badge">${icon('code', 12)} Chấm tự động</span>` : '<span class="auto-badge muted-badge">Tự kiểm tra</span>'}<span class="muted small">Bài ${it.no}</span></div>
         <p>${esc(t.brief)}</p>
         <div class="task-lessons"><span>Ôn lại:</span>${lessonLinks}</div>
-        <h4>Yêu cầu</h4>
+        ${sampleBtns}
+        <h4>Các bước thực hiện trên Adobe Photoshop</h4>
         <ol class="steps">${t.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
+        ${kind === 'psd' ? `<div class="ws-note">${icon('layers', 16)}<span>Thiết kế trực tiếp trên phần mềm <b>Adobe Photoshop</b>, lưu file <code>.PSD</code> (hoặc xuất ảnh theo đề bài) rồi kéo-thả vào khung bên phải để hệ thống tự động soi cây Layer & chấm điểm.</span></div>` : ''}
         ${kind === 'self' ? `<div class="ws-note">${icon('info', 16)}<span>Bài này thực hành trên máy của bạn (Laragon, VS Code, Terminal…). Khung soạn thảo bên cạnh dùng để lưu lại code/cấu hình; làm xong hãy tích đủ các mục ở phần <b>Tự kiểm tra</b>.</span></div>` : ''}
         ${kind === 'html' ? `<div class="ws-note">${icon('globe', 16)}<span>Mở tab <b>Trình duyệt</b> để xem trang của bạn hiển thị thế nào; trang tự cập nhật khi bạn gõ.</span></div>` : ''}
         ${kind === 'sql' ? `<div class="ws-note">${icon('db', 16)}<span>Mở tab <b>Dữ liệu mẫu</b> để xem 4 bảng MySQL có sẵn (<code>products</code>, <code>categories</code>, <code>users</code>, <code>orders</code>) và xem bảng kết quả sau khi bấm <b>Chạy thử</b>.</span></div>` : ''}
         ${kind === 'php' ? `<div class="ws-note">${icon('code', 16)}<span>Trình kiểm tra phân tích trực tiếp mã nguồn PHP 8 của bạn theo chuẩn cú pháp hiện đại và bảo mật (PDO Prepared Statements, chống XSS, password_hash…).</span></div>` : ''}
         ${kind === 'prompt' ? `<div class="ws-note">${icon('bulb', 16)}<span>Trình kiểm tra đánh giá cấu trúc Prompt XML, phạm vi dữ liệu tiết kiệm Token và các chốt chặn an toàn (Preview / Bản nháp / Bảo mật) cho Claude Cowork.</span></div>` : ''}
         ${kind === 'ps' ? `<div class="ws-note">${icon('layers', 16)}<span>Trình kiểm tra đánh giá kiến trúc Layer Non-Destructive, quy chuẩn Hệ màu / Độ phân giải và kịch bản tự động hóa Photoshop ExtendScript (<code>.jsx</code>).</span></div>` : ''}
-        <details class="reveal"><summary>${icon('bulb', 16)} Gợi ý</summary><p class="hint">${esc(t.hint)}</p></details>
-        <details class="reveal"><summary>${icon('eye', 16)} Lời giải mẫu</summary><p class="muted small">Hãy tự làm trước, xem lời giải sau để so sánh cách làm.</p><pre><code>${esc(t.solution)}</code></pre></details>
+        <details class="reveal"><summary>${icon('bulb', 16)} Gợi ý thao tác trên Photoshop</summary><p class="hint">${esc(t.hint)}</p></details>
+        ${t.solution ? `<details class="reveal"><summary>${icon('eye', 16)} ${kind === 'psd' ? 'Hướng dẫn từng phím tắt & cấu trúc Layer mẫu' : 'Lời giải mẫu'}</summary><p class="muted small">${kind === 'psd' ? 'Thực hiện đúng theo chỉ dẫn dưới đây trên Photoshop rồi lưu file nộp:' : 'Hãy tự làm trước, xem lời giải sau để so sánh cách làm.'}</p><pre><code>${esc(t.solution)}</code></pre></details>` : ''}
       </div>`;
 
     return `<div class="ws ws-${kind}" data-task="${t.id}">
@@ -1533,7 +2200,8 @@
         <div class="ws-pane" data-pane="content" ${st.tab === 'content' ? '' : 'hidden'}>${content}</div>
         <div class="ws-pane ${kind === 'html' ? 'ws-browser' : ''}" id="wsSecondPane" data-pane="browser" ${st.tab === 'browser' ? '' : 'hidden'}>${kind === 'html' ? '<iframe id="wsPreview" sandbox="allow-scripts" title="Xem trước trang"></iframe>' : kind === 'sql' ? sampleDbHtml(st.sqlOut) : ''}</div>
       </section>
-      <section class="ws-editor">
+      <section class="ws-editor ${kind === 'psd' ? 'is-ps-studio' : ''}" id="wsEditorPane">
+        ${kind === 'psd' ? psdStudioHtml(t, st) : `
         <div class="ws-file">
           <span class="ws-filename">${icon(fileIcon, 15)} ${esc(file)}</span>
           <span class="ws-hint">Tab thụt lề${kind !== 'self' ? ' · Ctrl + Enter chạy thử' : ''}</span>
@@ -1542,13 +2210,13 @@
         <div class="code-wrap">
           <pre class="gutter" aria-hidden="true">${gutter(code)}</pre>
           <textarea class="code-editor" data-task="${t.id}" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off">${esc(code)}</textarea>
-        </div>
+        </div>`}
       </section>
       <section class="ws-console">
         <div class="ws-panel-head">
-          <strong>${kind === 'sql' ? 'Kết quả truy vấn' : 'Console'}</strong>
+          <strong>${kind === 'sql' ? 'Kết quả truy vấn' : kind === 'psd' ? 'Nhật ký soi file Photoshop' : 'Console'}</strong>
           ${kind !== 'self' ? `<label class="ws-check"><input type="checkbox" id="preserveLog" ${S.preserveLog ? 'checked' : ''} /> Preserve log</label>
-          <button class="l-icon sm" data-action="console-clear" title="Xoá console">${icon('ban', 15)}</button>` : ''}
+          <button class="l-icon sm" data-action="console-clear" title="Xoá nhật ký">${icon('ban', 15)}</button>` : ''}
         </div>
         <div class="ws-body" id="wsConsole">${consoleHtml(t, st)}</div>
       </section>
@@ -1568,45 +2236,50 @@
       return '<p class="ws-muted">Bảng dữ liệu kết quả của câu lệnh SELECT sẽ hiện trực tiếp ở đây khi bạn bấm “Chạy thử”.</p>';
     }
     if (!st.logs.length) {
-      return `<p class="ws-muted">${kind === 'php' ? 'Nhật ký phân tích cú pháp & bảo mật PHP 8 sẽ hiện ở đây khi bấm “Chạy thử”.' : kind === 'prompt' ? 'Nhật ký đánh giá cấu trúc Prompt & an toàn Workflow sẽ hiện ở đây khi bấm “Chạy thử”.' : kind === 'ps' ? 'Nhật ký đánh giá quy trình thiết kế & kịch bản Photoshop sẽ hiện ở đây khi bấm “Chạy thử”.' : 'Kết quả console.log() sẽ hiện ở đây khi bạn bấm “Chạy thử”.'}</p>`;
+      return `<p class="ws-muted">${kind === 'psd' ? 'Khi bạn thả file .PSD / .PNG / .JPG vào khung bên trên, thông số Hệ màu, PPI và chi tiết từng Layer sẽ hiển thị tại đây.' : kind === 'php' ? 'Nhật ký phân tích cú pháp & bảo mật PHP 8 sẽ hiện ở đây khi bấm “Chạy thử”.' : kind === 'prompt' ? 'Nhật ký đánh giá cấu trúc Prompt & an toàn Workflow sẽ hiện ở đây khi bấm “Chạy thử”.' : kind === 'ps' ? 'Nhật ký đánh giá quy trình thiết kế & kịch bản Photoshop sẽ hiện ở đây khi bấm “Chạy thử”.' : 'Kết quả console.log() sẽ hiện ở đây khi bạn bấm “Chạy thử”.'}</p>`;
     }
     return st.logs.map(l => (l.sep ? '<div class="log-sep">lần chạy mới</div>' : `<div class="log-line ${/^(Lỗi|✗)/.test(l.text) ? 'err' : ''}">${esc(l.text)}</div>`)).join('');
   }
 
   function testsHead(t, st) {
-    if (taskKind(t) === 'self') {
+    const kind = taskKind(t);
+    if (kind === 'self' || (kind === 'psd' && st.selfMode)) {
       const checks = S.checks[t.id] || [], k = t.steps.filter((_, i) => checks[i]).length, done = !!S.tasks[t.id];
       return `<strong>Tự kiểm tra (${k}/${t.steps.length})</strong>
+        ${kind === 'psd' ? `<button class="link small" data-action="ps-toggle-self" data-id="${t.id}">Chấm bằng file .PSD</button>` : ''}
         <button class="ws-run ${done ? 'is-done' : ''}" data-action="self-complete" data-id="${t.id}" ${!done && k < t.steps.length ? 'disabled' : ''}>${done ? `${icon('check', 14)} Đã hoàn thành` : 'Xác nhận hoàn thành'}</button>`;
     }
     const total = specsOf(t).length, passed = st.results ? st.results.filter(r => r.ok).length : 0;
-    return `<strong>Bài kiểm tra (${passed}/${total})</strong>
-      <button class="ws-run" data-action="ws-run" data-id="${t.id}">${icon('play', 12)} Chạy thử</button>`;
+    return `<strong>Tiêu chí kiểm tra (${passed}/${total})</strong>
+      <button class="ws-run" data-action="ws-run" data-id="${t.id}">${icon('play', 12)} ${kind === 'psd' ? 'Chấm file thiết kế' : 'Chạy thử'}</button>`;
   }
 
   function testsBody(t, st) {
     const kind = taskKind(t);
-    if (kind === 'self') {
+    if (kind === 'self' || (kind === 'psd' && st.selfMode)) {
       const checks = S.checks[t.id] || [];
-      return `<div class="ws-info">${icon('info', 17)}<div><strong>Làm xong yêu cầu nào, tích yêu cầu đó</strong><span>Đủ ${t.steps.length}/${t.steps.length} yêu cầu thì bấm “Xác nhận hoàn thành” để mở khoá bài tiếp theo.</span></div></div>
+      return `<div class="ws-info">${icon('info', 17)}<div><strong>Làm xong bước nào trên Photoshop, tích bước đó</strong><span>Đủ ${t.steps.length}/${t.steps.length} bước thì bấm “Xác nhận hoàn thành” để mở khoá bài tiếp theo.</span></div></div>
         ${t.steps.map((s, i) => `<label class="self-row ${checks[i] ? 'checked' : ''}"><input type="checkbox" class="self-cb" data-id="${t.id}" data-i="${i}" ${checks[i] ? 'checked' : ''} /><span>${esc(s)}</span></label>`).join('')}`;
     }
     const specs = specsOf(t), done = !!S.tasks[t.id];
     let box;
-    if (st.error) box = `<div class="ws-info fail">${icon('x', 17)}<div><strong>Chưa chạy được</strong><span>${esc(st.error)}</span></div></div>`;
+    if (st.error) box = `<div class="ws-info fail">${icon('x', 17)}<div><strong>Chưa đạt yêu cầu file</strong><span>${esc(st.error)}</span></div></div>`;
     else if (!st.results) box = done
-      ? `<div class="ws-info pass">${icon('checkc', 17)}<div><strong>Bạn đã hoàn thành bài này</strong><span>Có thể chạy thử lại bất cứ lúc nào để xem kết quả.</span></div></div>`
-      : `<div class="ws-info">${icon('info', 17)}<div><strong>Chưa chạy · ${specs.length} bài kiểm tra</strong><span>Viết code xong, bấm «Chạy thử» để biết mục nào đạt, mục nào chưa và vì sao.</span></div></div>`;
+      ? `<div class="ws-info pass">${icon('checkc', 17)}<div><strong>Bạn đã hoàn thành bài thiết kế này</strong><span>Có thể thả file mới để chấm lại bất cứ lúc nào.</span></div></div>`
+      : `<div class="ws-info">${icon('info', 17)}<div><strong>${kind === 'psd' ? `Đang chờ file thiết kế · ${specs.length} tiêu chí` : `Chưa chạy · ${specs.length} bài kiểm tra`}</strong><span>${kind === 'psd' ? 'Thiết kế trên Photoshop rồi kéo-thả file .PSD (hoặc ảnh xuất) vào khung bên trên để chấm tự động.' : 'Viết code xong, bấm «Chạy thử» để biết mục nào đạt, mục nào chưa và vì sao.'}</span></div></div>`;
     else {
       const p = st.results.filter(r => r.ok).length;
       box = p === specs.length
-        ? `<div class="ws-info pass">${icon('checkc', 17)}<div><strong>Tuyệt vời! Qua tất cả ${specs.length} bài kiểm tra</strong><span>Bài tiếp theo đã được mở khoá.</span></div></div>`
-        : `<div class="ws-info fail">${icon('x', 17)}<div><strong>Qua ${p}/${specs.length} bài kiểm tra</strong><span>Xem gợi ý dưới từng mục chưa đạt, sửa code rồi chạy lại.</span></div></div>`;
+        ? `<div class="ws-info pass">${icon('checkc', 17)}<div><strong>Tuyệt vời! File thiết kế đạt đủ ${specs.length}/${specs.length} tiêu chí</strong><span>Bài học tiếp theo đã được mở khoá.</span></div></div>`
+        : `<div class="ws-info fail">${icon('x', 17)}<div><strong>Đạt ${p}/${specs.length} tiêu chí kỹ thuật</strong><span>Xem hướng dẫn chỉnh sửa dưới từng mục chưa đạt, cập nhật trên Photoshop, bấm Ctrl + S rồi thả lại file.</span></div></div>`;
     }
+    const fallbackFoot = kind === 'psd'
+      ? `<div class="ps-self-fallback"><button class="link small" data-action="ps-toggle-self" data-id="${t.id}">Đang xem bài trên máy chưa cài Photoshop? Chuyển sang tự đánh dấu checklist →</button></div>`
+      : '';
     return box + `<ul class="test-list">${specs.map((s, i) => {
       const r = st.results && st.results[i];
       const cls = !r ? '' : r.ok ? 'ok' : 'bad';
-      const status = st.error ? 'Lỗi' : !r ? 'Chưa chạy' : r.ok ? 'Đạt' : 'Chưa đạt';
+      const status = st.error ? 'Lỗi' : !r ? 'Chờ nộp' : r.ok ? 'Đạt' : 'Chưa đạt';
       let detail = '';
       if (r && !r.ok) {
         detail = kind === 'js'
@@ -1620,15 +2293,16 @@
         <div class="test-main"><code title="${esc(s.name)}">${esc(s.name)}</code>${detail}</div>
         <span class="test-status">${status}</span>
       </li>`;
-    }).join('')}</ul>`;
+    }).join('')}</ul>` + fallbackFoot;
   }
 
   function paintWorkspace(id) {
-    const { t } = globalTaskMap.get(id), st = wsGet(id);
+    const { t } = globalTaskMap.get(id), st = wsGet(id), kind = taskKind(t);
+    if (kind === 'psd' && $('#wsEditorPane')) $('#wsEditorPane').innerHTML = psdStudioHtml(t, st);
     if ($('#wsTestsHead')) $('#wsTestsHead').innerHTML = testsHead(t, st);
     if ($('#wsTests')) $('#wsTests').innerHTML = testsBody(t, st);
-    if ($('#wsConsole')) { $('#wsConsole').innerHTML = consoleHtml(t, st); if (taskKind(t) !== 'sql') $('#wsConsole').scrollTop = 1e6; }
-    if (taskKind(t) === 'sql' && $('#wsSecondPane')) $('#wsSecondPane').innerHTML = sampleDbHtml(st.sqlOut);
+    if ($('#wsConsole')) { $('#wsConsole').innerHTML = consoleHtml(t, st); if (kind !== 'sql') $('#wsConsole').scrollTop = 1e6; }
+    if (kind === 'sql' && $('#wsSecondPane')) $('#wsSecondPane').innerHTML = sampleDbHtml(st.sqlOut);
   }
 
   /* ---------- Chạy code JS / HTML trong sandbox iframe ---------- */
@@ -1682,15 +2356,49 @@
 
   const updatePreview = code => { const f = $('#wsPreview'); if (f) f.srcdoc = withCapture(code); };
 
+  async function handlePsFileUpload(id, file) {
+    if (!file || !globalTaskMap.has(id)) return;
+    const st = wsGet(id);
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    let doc;
+    if (ext === 'psd' || ext === 'psb' || ext === 'pdd') {
+      const buf = await file.arrayBuffer();
+      doc = parsePsdBuffer(buf, file.name, file.size);
+    } else if (['png', 'jpg', 'jpeg', 'webp'].includes(ext)) {
+      doc = await parseRasterImageFile(file);
+    } else {
+      doc = { error: `Định dạng .${ext} không được hỗ trợ. Vui lòng chọn file .PSD, .PNG, .JPG hoặc .WEBP.` };
+    }
+    st.psdDoc = doc.error ? null : doc;
+    st.selfMode = false;
+    if (doc.error) {
+      st.error = doc.error;
+      st.results = null;
+      paintWorkspace(id);
+      return;
+    }
+    await wsRun(id);
+  }
+
   async function wsRun(id) {
     const { t, m, course } = globalTaskMap.get(id), kind = taskKind(t), st = wsGet(id);
     if (kind === 'self') return;
-    const ta = $(`.code-editor[data-task="${id}"]`);
-    const code = ta ? ta.value : (S.code[id] ?? starterFor(t, m));
-    S.code[id] = code; save();
-    const btn = $('.ws-run'); if (btn) { btn.disabled = true; btn.innerHTML = 'Đang chạy…'; }
+    if (kind !== 'psd') {
+      const ta = $(`.code-editor[data-task="${id}"]`);
+      const code = ta ? ta.value : (S.code[id] ?? starterFor(t, m));
+      S.code[id] = code; save();
+    }
+    const code = kind === 'psd' ? '' : S.code[id];
+    const btn = $('.ws-run'); if (btn) { btn.disabled = true; btn.innerHTML = 'Đang chấm…'; }
 
-    if (kind === 'sql') {
+    if (kind === 'psd') {
+      const gRes = gradePsdSubmission(st.psdDoc, t.psd);
+      if (!S.preserveLog) st.logs = [];
+      else if (st.logs.length) st.logs.push({ sep: true });
+      (gRes.logs || []).forEach(text => st.logs.push({ text }));
+      st.error = gRes.error || null;
+      st.results = gRes.error ? null : gRes.results;
+    } else if (kind === 'sql') {
       const qRes = runMiniSql(code);
       st.error = qRes.error || null;
       st.sqlOut = qRes.error ? null : qRes;
@@ -2061,6 +2769,19 @@
         break;
       }
       case 'ws-run': wsRun(el.dataset.id); break;
+      case 'ps-sample': downloadPsSample(el.dataset.preset); break;
+      case 'ps-clear': {
+        const id = el.dataset.id, st = wsGet(id);
+        st.psdDoc = null; st.results = null; st.error = null;
+        paintWorkspace(id);
+        break;
+      }
+      case 'ps-toggle-self': {
+        const id = el.dataset.id, st = wsGet(id);
+        st.selfMode = !st.selfMode;
+        paintWorkspace(id);
+        break;
+      }
       case 'console-clear': {
         const id = current.arg.slice(2), st = wsGet(id);
         st.logs = []; st.sqlOut = null; st.error = null;
@@ -2166,6 +2887,11 @@
       const arr = S.checks[id] || (S.checks[id] = []);
       arr[i] = t.checked; save();
       paintWorkspace(id);
+    }
+    if (t.classList && t.classList.contains('ps-file-input') && t.files && t.files[0]) {
+      handlePsFileUpload(t.dataset.psTask, t.files[0]);
+      t.value = '';
+      return;
     }
     if (t.id === 'importFile' && t.files[0]) {
       t.files[0].text().then(txt => {
@@ -2338,8 +3064,28 @@
     save(); refreshChrome();
   }, TICK * 1000);
 
+  /* Kéo-thả file .PSD / .PNG / .JPG trực tiếp vào khung Studio */
+  document.addEventListener('dragover', e => {
+    const dz = e.target.closest && e.target.closest('[data-drop-task]');
+    if (!dz) return;
+    e.preventDefault();
+    dz.classList.add('is-dragover');
+  });
+  document.addEventListener('dragleave', e => {
+    const dz = e.target.closest && e.target.closest('[data-drop-task]');
+    if (dz && !dz.contains(e.relatedTarget)) dz.classList.remove('is-dragover');
+  });
+  document.addEventListener('drop', e => {
+    const dz = e.target.closest && e.target.closest('[data-drop-task]');
+    if (!dz) return;
+    e.preventDefault();
+    dz.classList.remove('is-dragover');
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) handlePsFileUpload(dz.dataset.dropTask, file);
+  });
+
   /* Phục vụ kiểm thử tự động trong Node nếu cần */
-  window.__GRADERS = { runMiniSql, runPhpValidator, runPromptValidator, runPsValidator };
+  window.__GRADERS = { runMiniSql, runPhpValidator, runPromptValidator, runPsValidator, parsePsdBuffer, gradePsdSubmission };
 
   /* ---------- Khởi động ---------- */
   $('#nav').innerHTML = NAV.map(([r, ic, label]) => `<a href="#/${r}" data-route="${r}">${icon(ic)}<span>${label}</span></a>`).join('');

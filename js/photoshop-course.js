@@ -354,86 +354,73 @@
       tasks: [
         {
           id: 'ps-print-calc',
-          title: 'Tính kích thước Pixel chuẩn cho file In ấn có tràn lề (Bleed)',
+          title: 'Thực hành Photoshop: Tạo File Tờ rơi A5 In ấn có Tràn lề (CMYK · 300 PPI)',
           level: 'Dễ',
           lessons: ['ps1'],
-          file: 'print-canvas.js',
-          brief: 'Khi nhận thiết kế Poster/Standee/Namecard in ấn, lỗi sơ đẳng nhất là nhập nhầm kích thước khiến ảnh in ra bị vỡ hạt hoặc mất chữ khi xén lề. Hãy viết hàm tính chính xác số Pixel cần khởi tạo từ kích thước vật lý (cm), mật độ điểm ảnh (PPI) và lề xén (bleed mm).',
+          file: 'to-roi-a5-print.psd',
+          brief: 'Mở phần mềm Adobe Photoshop trên máy của bạn và khởi tạo một file thiết kế Tờ rơi khổ A5 chuẩn nhà in Offset: khổ giấy A5 gốc (14.8 × 21.0 cm) cộng thêm tràn lề xén (Bleed 3mm mỗi cạnh = thêm 0.6 cm mỗi chiều → 15.4 × 21.6 cm), độ phân giải 300 PPI, hệ màu CMYK Color, rồi lưu file .PSD thả vào khung bên phải!',
           steps: [
-            'Viết hàm calcPrintCanvas(widthCm, heightCm, ppi = 300, bleedMm = 3).',
-            'Cộng thêm phần tràn lề bleedMm vào CẢ 2 PHÍA (trái + phải cho chiều ngang, trên + dưới cho chiều dọc). Lưu ý đổi mm sang cm (10 mm = 1 cm).',
-            'Đổi tổng kích thước từ cm sang inch (1 inch = 2.54 cm), nhân với ppi và làm tròn bằng Math.round.',
-            'Trả về object { widthPx, heightPx, totalMp } trong đó totalMp là tổng Megapixels làm tròn 2 chữ số thập phân: Number(((widthPx * heightPx) / 1e6).toFixed(2)).',
+            'Mở Adobe Photoshop → Nhấn Ctrl + N (File > New) và đổi đơn vị kích thước sang Centimeters (cm).',
+            'Nhập Width = 15.4 cm, Height = 21.6 cm (hoặc xoay ngang 21.6 × 15.4 cm — tương đương 1819 × 2551 px ở 300 PPI).',
+            'Đặt Resolution = 300 Pixels/Inch và Color Mode = CMYK Color (8 bit).',
+            'Tạo thêm ít nhất 1 Layer mới trên nền (ví dụ khung màu hoặc dòng chữ tiêu đề), nhấn Ctrl + S lưu file .PSD rồi kéo-thả vào khung Xưởng chấm bên phải.',
           ],
-          starter: `function calcPrintCanvas(widthCm, heightCm, ppi = 300, bleedMm = 3) {
-  // Viết công thức quy đổi kích thước in ấn sang Pixel chuẩn tại đây
-  
-}
-`,
-          tests: [
-            ['calcPrintCanvas(21, 29.7, 300, 3)', { widthPx: 2551, heightPx: 3579, totalMp: 9.13 }],
-            ['calcPrintCanvas(9, 5.5, 300, 2)', { widthPx: 1110, heightPx: 697, totalMp: 0.77 }],
-            ['calcPrintCanvas(60, 160, 150, 0)', { widthPx: 3543, heightPx: 9449, totalMp: 33.48 }],
-          ],
-          hint: 'Chiều ngang tính cả tràn lề 2 bên (cm): totalW = widthCm + (bleedMm * 2) / 10. Quy ra pixel: widthPx = Math.round((totalW / 2.54) * ppi). Tương tự cho heightPx.',
-          solution: `function calcPrintCanvas(widthCm, heightCm, ppi = 300, bleedMm = 3) {
-  const bleedCm = (bleedMm * 2) / 10;
-  const widthPx = Math.round(((widthCm + bleedCm) / 2.54) * ppi);
-  const heightPx = Math.round(((heightCm + bleedCm) / 2.54) * ppi);
-  const totalMp = Number(((widthPx * heightPx) / 1e6).toFixed(2));
-  return { widthPx, heightPx, totalMp };
-}`,
+          psd: {
+            accept: '.psd,.psb',
+            formatLabel: 'Nộp file gốc .PSD lưu từ Photoshop',
+            checks: [
+              ['Đúng định dạng file gốc Adobe Photoshop (.PSD)', 'd.isPsd === true', 'Hãy lưu file ở định dạng Photoshop (*.PSD) thay vì xuất JPG/PNG để hệ thống đọc được thông số gốc.'],
+              ['Hệ màu chuẩn in ấn Offset: CMYK Color', 'd.colorMode === "CMYK"', 'File đang ở hệ màu khác (ví dụ RGB). Hãy vào menu Image > Mode > CMYK Color rồi bấm Ctrl + S lưu lại.'],
+              ['Độ phân giải đạt chuẩn in sắc nét: 300 Pixels/Inch (PPI)', 'd.ppi >= 299 && d.ppi <= 301', 'Độ phân giải chưa đạt 300 PPI. Hãy vào Image > Image Size, bỏ chọn Resample (hoặc đặt lại) với Resolution = 300 Pixels/Inch.'],
+              ['Kích thước chuẩn khổ A5 + tràn lề 3mm (15.4 × 21.6 cm ≈ 1819 × 2551 px)', '(Math.abs(d.width - 1819) <= 24 && Math.abs(d.height - 2551) <= 24) || (Math.abs(d.width - 2551) <= 24 && Math.abs(d.height - 1819) <= 24)', 'Kích thước chưa khớp 15.4 × 21.6 cm ở 300 PPI (~1819 × 2551 px). Hãy kiểm tra đơn vị trong Ctrl + N là Centimeters (không phải Inches) và Resolution là Pixels/Inch (không phải Pixels/Centimeter)!'],
+            ],
+          },
+          hint: 'Cẩn thận lỗi kinh điển trong hộp thoại Ctrl + N của Photoshop: ô bên cạnh Resolution phải chọn là "Pixels/Inch" (nếu để nhầm "Pixels/Centimeter" số pixel sẽ bị nhân lên 2.54 lần!). Khổ A5 (14.8 × 21 cm) + 0.6 cm tràn lề = 15.4 × 21.6 cm.',
+          solution: `Thao tác chuẩn trên Adobe Photoshop:
+1. Nhấn Ctrl + N mở hộp thoại New Document.
+2. Cột bên phải chọn đơn vị: Centimeters
+   - Width: 15.4
+   - Height: 21.6
+   - Resolution: 300  |  Đơn vị: Pixels/Inch
+   - Color Mode: CMYK Color  |  8 bit
+3. Nhấn Create → Bấm phím T gõ thử 1 dòng tiêu đề "POSTER A5" (hoặc Ctrl + Shift + N tạo 1 Layer mới).
+4. Nhấn Ctrl + S lưu thành file to-roi-a5.psd rồi kéo thả vào khung chấm điểm.`,
         },
         {
           id: 'ps-nondestructive-stack',
-          title: 'Thiết kế kiến trúc Layer Stack chuẩn Non-Destructive',
+          title: 'Thực hành Photoshop: Dựng Cây Layer Non-Destructive (Smart Object + Group + Chữ)',
           level: 'Dễ',
           lessons: ['ps2', 'ps3'],
-          file: 'layer-architecture.md',
-          brief: 'Một Designer chuyên nghiệp không bao giờ chỉnh trực tiếp vào ảnh Background hay gộp cứng Layer sớm. Hãy viết bản quy hoạch cấu trúc cây Layer cho một dự án thiết kế Key Visual thương mại.',
+          file: 'non-destructive-layout.psd',
+          brief: 'Tải ảnh mẫu Chai nước hoa bên dưới, mở trong Photoshop và tổ chức một file thiết kế chuẩn Studio không phá hủy dữ liệu gốc: có Smart Object, lớp chữ Type Layer còn sửa được nội dung, lớp chỉnh màu Adjustment Layer và gom nhóm bằng Group.',
           steps: [
-            'Khai báo nhân đôi hoặc khóa ảnh gốc và chuyển chủ thể thành Smart Object trước khi Transform / gắn Smart Filter.',
-            'Sử dụng Adjustment Layers (như Curves, Hue/Saturation, Color Balance) thay vì chỉnh trực tiếp trong menu Image > Adjustments.',
-            'Tổ chức cây thư mục rõ ràng bằng tối thiểu 3 nhóm Group (ví dụ: [TEXT / CTA], [SUBJECT], [BACKGROUND / FX]).',
-            'Cam kết giữ nguyên file gốc có thể chỉnh sửa: tuyệt đối KHÔNG dùng thao tác phá hủy như Flatten Image hay Rasterize chữ/Smart Object khi chưa xuất bản.',
+            'Bấm nút tải ảnh mẫu "Chai nước hoa Studio" bên dưới (hoặc dùng ảnh sản phẩm bất kỳ của bạn) và mở trong Photoshop.',
+            'Chuột phải vào Layer ảnh sản phẩm → chọn "Convert to Smart Object" để bảo toàn chất lượng khi thu phóng (Ctrl + T).',
+            'Tạo ít nhất 1 Adjustment Layer (bấm biểu tượng hình tròn nửa đen trắng dưới đáy bảng Layers → chọn Curves, Levels hoặc Hue/Saturation) và 1 lớp chữ bằng Type Tool (phím T).',
+            'Chọn các Layer liên quan và nhấn Ctrl + G để gom vào ít nhất 1 thư mục Group, sau đó lưu file .PSD thả vào khung chấm điểm.',
           ],
-          starter: `# Quy hoạch cây Layer dự án Key Visual
-<!-- Hoàn thiện kiến trúc Layer theo 4 yêu cầu Non-Destructive ở cột trái -->
+          psd: {
+            accept: '.psd,.psb',
+            formatLabel: 'Nộp file .PSD giữ nguyên cấu trúc Layer',
+            samples: [
+              ['product', 'Tải ảnh mẫu: Chai nước hoa Studio (.PNG)'],
+            ],
+            checks: [
+              ['Nộp đúng file .PSD giữ nguyên các Layer chưa bị gộp phẳng (Flatten)', 'd.isPsd && d.hasRealLayers && d.contentLayerCount >= 2', 'File chưa có cây Layer. Khi lưu Ctrl + S, nhớ tích ô "Layers" trong hộp thoại Save As của Photoshop.'],
+              ['Có ít nhất 1 Layer đã chuyển thành Smart Object', 'd.smartObjects >= 1', 'Chưa phát hiện Smart Object. Hãy click chuột phải vào tên Layer ảnh trong bảng Layers → chọn "Convert to Smart Object".'],
+              ['Sử dụng ít nhất 1 Adjustment Layer (Curves / Levels / Hue / Color Balance…)', 'd.adjustmentCount >= 1', 'Chưa thấy Adjustment Layer. Đừng chỉnh màu ở menu Image > Adjustments; hãy bấm nút tròn nửa đen-trắng ở đáy bảng Layers để tạo Curves hoặc Hue/Saturation.'],
+              ['Có ít nhất 1 lớp chữ (Type Layer) chưa bị Rasterize & có chia Group (Ctrl + G)', 'd.textLayers >= 1 && d.groups >= 1', 'Cần có ít nhất 1 lớp chữ gõ bằng phím T (giữ nguyên chữ T, không Rasterize Type) và ít nhất 1 thư mục Group (chọn Layer rồi bấm Ctrl + G).'],
+            ],
+          },
+          hint: 'Trong bảng Layers của Photoshop: biểu tượng góc dưới bên phải thumbnail có hình trang giấy nhỏ là Smart Object; chữ "T" lớn là Type Layer; hình thư mục là Group (Ctrl + G).',
+          solution: `Cấu trúc bảng Layers mẫu trong Photoshop (từ trên xuống dưới):
+📁 Group 1 (nhấn Ctrl + G để tạo thư mục)
+ ├── [T] LUMIÈRE PARFUM (dùng phím T gõ tiêu đề)
+ ├── [◐] Curves 1 (bấm icon tròn đen/trắng đáy bảng Layers → Curves)
+ └── [▣] Chai nước hoa (chuột phải vào layer ảnh → Convert to Smart Object)
+🔒 Background
 
-1. Quản lý chủ thể:
-- ...
-
-2. Chỉnh màu & ánh sáng:
-- ...
-
-3. Tổ chức Group:
-- ...
-
-4. Nguyên tắc bảo toàn file PSD:
-- ...
-`,
-          ps: [
-            ['Chuyển chủ thể thành Smart Object (kèm Smart Filter / giữ chất lượng khi Transform)', '/smart\\s*object/i', 'Hãy chỉ rõ việc chuyển Layer chủ thể sang Smart Object trước khi co kéo hoặc áp Filter.'],
-            ['Sử dụng Adjustment Layers (Curves / Levels / Hue / Color Balance) để chỉnh màu không phá hủy', '/(adjustment\\s*layer|lớp\\s*điều\\s*chỉnh)[\\s\\S]*(curves|levels|hue|color\\s*balance)|(curves|levels|hue|color\\s*balance)[\\s\\S]*(adjustment\\s*layer|lớp\\s*điều\\s*chỉnh)/i', 'Cần nêu rõ dùng Adjustment Layer kèm ví dụ cụ thể như Curves, Levels hoặc Color Balance.'],
-            ['Phân chia cấu trúc thành các Group rõ ràng (Background, Subject, Text/CTA…)', '/group|nhóm/i', 'Hãy tổ chức các Layer vào các Group (nhóm thư mục) rõ ràng.'],
-            ['Nêu rõ quy tắc cấm Flatten Image / Rasterize phá hủy dữ liệu gốc trên file .PSD', '/(không|cấm|tránh|never|no)[^.\\n]{0,50}(flatten|rasterize|gộp\\s*cứng)/i', 'Hãy ghi rõ nguyên tắc không Flatten Image hoặc Rasterize sớm trên file .PSD gốc.'],
-          ],
-          hint: 'Đảm bảo bản thiết kế nhắc đầy đủ 4 trụ cột: Smart Object, Adjustment Layer (ví dụ Curves / Color Balance), chia Group (Background / Subject / Text) và quy tắc không Flatten / Rasterize trên file gốc.',
-          solution: `# Quy hoạch cây Layer dự án Key Visual (Non-Destructive)
-
-1. Quản lý chủ thể:
-- Nhân đôi ảnh gốc (Ctrl + J) và chuyển ngay thành Smart Object để phóng to/thu nhỏ không vỡ nét và gắn Smart Filters linh hoạt.
-
-2. Chỉnh màu & ánh sáng:
-- Toàn bộ ánh sáng và màu sắc thực hiện qua Adjustment Layers (Curves, Hue/Saturation, Color Balance), không dùng trực tiếp Image > Adjustments.
-
-3. Tổ chức Group chuẩn Studio:
-- Group [01_TEXT_CTA]: Tiêu đề, thông điệp phụ, nút hành động.
-- Group [02_SUBJECT]: Chủ thể Smart Object + bóng đổ.
-- Group [03_BACKGROUND_FX]: Phông nền, hạt sáng, hiệu ứng chiều sâu.
-
-4. Nguyên tắc bảo toàn file PSD:
-- Tuyệt đối không Flatten Image hay Rasterize chữ và Smart Object trên file .PSD làm việc gốc.`,
+Lưu file bằng Ctrl + S (.PSD) rồi thả vào khung bên phải.`,
         },
       ],
     },
@@ -483,49 +470,35 @@
       tasks: [
         {
           id: 'ps-masking-spec',
-          title: 'Chuẩn hóa quy trình Tách chủ thể & Tách tóc không dùng Eraser',
+          title: 'Thực hành Photoshop: Tách nền Sản phẩm bằng Pen Tool / Layer Mask & Clipping Mask',
           level: 'Vừa',
           lessons: ['ps5', 'ps6', 'ps7'],
-          file: 'masking-sop.md',
-          brief: 'Khi tách một người mẫu cầm chai nước hoa (vừa có cạnh chai sắc lẹm, vừa có tóc bay phức tạp) để ghép sang nền mới, hãy viết quy trình phối hợp đúng công cụ cho từng vùng và lồng ánh sáng bằng mặt nạ.',
+          file: 'tach-nen-mask.psd',
+          brief: 'Tải ảnh mẫu Chai nước hoa phông xanh ngọc bên dưới, mở trong Photoshop, dùng Pen Tool (P) hoặc Select and Mask để tách sạch nền bằng Mặt nạ (Layer Mask / Vector Mask — tuyệt đối không dùng tẩy Eraser), sau đó gắn 1 lớp chỉnh sáng riêng vào thân chai bằng Clipping Mask!',
           steps: [
-            'Chỉ định dùng Pen Tool (Vector Path) cho phần cạnh cứng sắc nét của chai sản phẩm.',
-            'Chỉ định dùng không gian Select and Mask (Refine Edge Brush + Decontaminate Colors) để xử lý phần tóc tơ.',
-            'Sử dụng Layer Mask với quy tắc cọ Đen (ẩn) / Trắng (hiện) — ghi rõ cấm dùng công cụ tẩy Eraser Tool.',
-            'Sử dụng Clipping Mask (Alt + Click hoặc Ctrl + Alt + G) để gắn các lớp chỉnh sáng/màu riêng cho chủ thể mà không ảnh hưởng nền.',
+            'Mở ảnh mẫu "Chai nước hoa Studio" trong Photoshop và nhân đôi Layer (Ctrl + J) hoặc mở khóa lớp Background.',
+            'Dùng Pen Tool (P) đi đường Path quanh thân chai (nhấn Ctrl + Enter biến thành vùng chọn) hoặc dùng Object Selection / Select and Mask.',
+            'Bấm biểu tượng Add Layer Mask (hình chữ nhật có lỗ tròn ở đáy bảng Layers) để ẩn phông nền xanh ngọc mà vẫn giữ nguyên 100% ảnh gốc.',
+            'Tạo thêm 1 lớp phía trên thân chai (ví dụ Curves chỉnh sáng hoặc Layer vẽ ánh sáng ven) rồi nhấn Ctrl + Alt + G (hoặc giữ Alt click vào ranh giới 2 Layer) để tạo Clipping Mask. Lưu file .PSD nộp lên web!',
           ],
-          starter: `# Quy trình chuẩn Tách nền Người mẫu & Sản phẩm
-<!-- Điền quy trình kỹ thuật đáp ứng đủ 4 bước ở cột bên trái -->
-
-1. Xử lý cạnh cứng sản phẩm:
-
-2. Xử lý phần tóc tơ & khử ám màu nền:
-
-3. Quản lý mặt nạ hiển thị:
-
-4. Chỉnh sáng riêng cho chủ thể:
-`,
-          ps: [
-            ['Dùng Pen Tool cho phần cạnh cứng sắc nét của sản phẩm', '/pen\\s*tool/i', 'Hãy chỉ định Pen Tool để cắt phần cạnh cứng của chai sản phẩm không bị răng cưa.'],
-            ['Dùng Select and Mask kèm Refine Edge / Decontaminate Colors cho phần tóc tơ', '/select\\s*(and|&)\\s*mask[\\s\\S]*(refine|decontaminate)|(refine|decontaminate)[\\s\\S]*select\\s*(and|&)\\s*mask/i', 'Hãy nêu rõ dùng Select and Mask kết hợp Refine Edge hoặc Decontaminate Colors để tách tóc và khử ám viền.'],
-            ['Áp dụng Layer Mask quy tắc Đen ẩn / Trắng hiện và cấm dùng Eraser Tool', '/layer\\s*mask[\\s\\S]*(đen|black)[\\s\\S]*(trắng|white)/i', 'Cần ghi rõ quy tắc Layer Mask (màu đen ẩn, màu trắng hiện).'],
-            ['Gắn hiệu ứng/ánh sáng riêng cho chủ thể bằng Clipping Mask (Alt + Click / Ctrl+Alt+G)', '/clipping\\s*mask/i', 'Hãy bổ sung kỹ thuật Clipping Mask để lớp chỉnh màu chỉ tác động lên chủ thể.'],
-            ['Nêu rõ không sử dụng Eraser Tool phá hủy điểm ảnh', '/(không|cấm|tránh|bỏ)[^.\\n]{0,45}eraser/i', 'Hãy ghi rõ quy tắc không dùng Eraser Tool khi tách nền.'],
-          ],
-          hint: 'Nhắc đủ 5 yếu tố: Pen Tool cho cạnh sản phẩm, Select and Mask + Refine Edge/Decontaminate Colors cho tóc, Layer Mask (cọ đen ẩn / trắng hiện), không dùng Eraser Tool, và Clipping Mask khi chỉnh sáng chủ thể.',
-          solution: `# Quy trình chuẩn Tách nền Người mẫu & Sản phẩm
-
-1. Xử lý cạnh cứng sản phẩm:
-- Sử dụng Pen Tool vẽ đường Path chuẩn xác ôm sát thân chai nước hoa để cạnh sắc nét tuyệt đối.
-
-2. Xử lý phần tóc tơ & khử ám màu nền:
-- Đưa vùng chọn người mẫu vào Select and Mask, dùng Refine Edge Brush quét dọc rìa tóc tơ và bật Decontaminate Colors để khử sạch ám màu nền cũ.
-
-3. Quản lý mặt nạ hiển thị:
-- Xuất kết quả dưới dạng Layer Mask: dùng cọ màu đen để ẩn vùng thừa, màu trắng để khôi phục vùng thiếu; tuyệt đối không dùng Eraser Tool làm mất pixel gốc.
-
-4. Chỉnh sáng riêng cho chủ thể:
-- Tạo lớp Curves phía trên và nhấn Ctrl + Alt + G tạo Clipping Mask để ánh sáng chỉ ăn vào chủ thể, không lem ra phông nền.`,
+          psd: {
+            accept: '.psd,.psb',
+            formatLabel: 'Nộp file .PSD có gắn Layer Mask & Clipping Mask',
+            samples: [
+              ['product', 'Tải ảnh mẫu: Chai nước hoa Studio (.PNG)'],
+            ],
+            checks: [
+              ['Nộp đúng file .PSD giữ nguyên cấu trúc Layer', 'd.isPsd && d.hasRealLayers', 'Hãy lưu và nộp file gốc .PSD để hệ thống kiểm tra mặt nạ Layer Mask và Clipping Mask của bạn.'],
+              ['Chủ thể được tách nền bằng Layer Mask hoặc Vector Mask (Pen Tool)', 'd.anyMasks >= 1', 'Chưa phát hiện mặt nạ tách nền! Đừng nhấn Delete hay dùng Eraser xóa nền; sau khi có vùng chọn, hãy bấm nút Add Layer Mask ở đáy bảng Layers.'],
+              ['Có ít nhất 1 Layer gắn Clipping Mask (Ctrl + Alt + G) khóa vào chủ thể', 'd.clippingMasks >= 1', 'Chưa thấy Clipping Mask (mũi tên ↳ chỉ xuống). Hãy tạo 1 lớp Curves hoặc Layer hiệu ứng ngay trên layer chai nước hoa rồi bấm Ctrl + Alt + G.'],
+            ],
+          },
+          hint: 'Nếu dùng Pen Tool ở chế độ Path: vẽ khép kín quanh chai → bấm nút "Mask" (hoặc giữ Ctrl bấm nút Add Layer Mask để tạo Vector Mask, hay Ctrl + Enter rồi bấm Add Layer Mask). Sau đó thêm Curves ở ngay trên và nhấn Ctrl + Alt + G!',
+          solution: `Thao tác thực hành từng bước trên Photoshop:
+1. Mở chai-nuoc-hoa-studio.png → Nhấp vào biểu tượng ổ khóa trên Background để mở thành Layer 0.
+2. Nhấn phím P (Pen Tool, chế độ Path trên thanh Options) → Vẽ bám sát viền chai → Nhấn Ctrl + Enter tạo vùng chọn → Bấm nút [Add Layer Mask] dưới đáy bảng Layers.
+3. Bấm nút tròn đen/trắng dưới đáy bảng Layers → Chọn Curves để làm sáng chai → Nhấn Ctrl + Alt + G để mũi tên ↳ chỉ xuống Layer chai (Clipping Mask).
+4. (Tuỳ chọn) Thêm 1 lớp Solid Color mới nằm dưới cùng làm nền mới → Ctrl + S lưu file .PSD và thả vào khung chấm.`,
         },
       ],
     },
@@ -570,48 +543,40 @@
       tasks: [
         {
           id: 'ps-color-recipe',
-          title: 'Xây dựng công thức Hòa trộn Ánh sáng & Blend màu Điện ảnh',
+          title: 'Thực hành Photoshop: Ghép Tia sáng Nền đen (Screen), Chữ ký Nền trắng (Multiply) & Chỉnh Curves',
           level: 'Vừa',
           lessons: ['ps8', 'ps9', 'ps10'],
-          file: 'color-grading-recipe.md',
-          brief: 'Bạn cần hoàn thiện hậu kỳ cho một Poster phim gồm: tạo độ tương phản chiều sâu, ghép lớp khói nền đen, ghép lớp chữ ký/texture nền trắng và chỉnh màu tổng thể bằng Camera Raw không phá hủy.',
+          file: 'blend-modes-poster.psd',
+          brief: 'Không cần tách nền thủ công! Hãy tải bộ 3 nguyên liệu bên dưới (Ảnh sản phẩm + Tia sáng Flare nền đen + Chữ ký mực nền giấy trắng), đưa vào chung một file Photoshop và dùng đúng Blend Modes kết hợp Curves Adjustment Layer để hòa trộn tức thì.',
           steps: [
-            'Dùng Curves Adjustment Layer kéo đường cong S-Curve để tăng chiều sâu tương phản.',
-            'Đặt chế độ hòa trộn Screen (hoặc Linear Dodge) cho lớp khói/tia sáng có nền đen.',
-            'Đặt chế độ hòa trộn Multiply cho lớp chữ ký/texture giấy có nền trắng.',
-            'Gộp bản sao hiển thị (Stamp Visible hoặc chuyển Smart Object) để mở Camera Raw Filter cân chỉnh Color Grading mà vẫn sửa lại được thông số.',
+            'Tải 3 file ảnh mẫu bên dưới. Mở ảnh Sản phẩm làm nền trong Photoshop, sau đó kéo-thả 2 ảnh Tia sáng nền đen và Chữ ký nền trắng đè lên trên.',
+            'Chọn Layer Tia sáng nền đen → Đổi Blend Mode (ô Normal ở đầu bảng Layers) sang "Screen" (hoặc "Linear Dodge (Add)") để nền đen biến mất hoàn toàn, chỉ giữ lại quầng sáng.',
+            'Chọn Layer Chữ ký nền giấy trắng → Đổi Blend Mode sang "Multiply" để tờ giấy trắng biến mất hoàn toàn, chỉ giữ lại nét mực ký sắc nét.',
+            'Tạo thêm 1 lớp "Curves" Adjustment Layer ở trên cùng, kéo nhẹ đường cong S-Curve tăng chiều sâu rồi nhấn Ctrl + S lưu file .PSD nộp bài!',
           ],
-          starter: `# Công thức Hậu kỳ Ánh sáng & Màu sắc Poster
-<!-- Hoàn thiện công thức chuẩn cho 4 bước hậu kỳ -->
+          psd: {
+            accept: '.psd,.psb',
+            formatLabel: 'Nộp file .PSD chứa các lớp hòa trộn Blend Modes & Curves',
+            samples: [
+              ['product', '1. Ảnh nền Chai nước hoa (.PNG)'],
+              ['flare-black', '2. Tia sáng Flare nền đen (.PNG)'],
+              ['signature-white', '3. Chữ ký mực nền trắng (.PNG)'],
+            ],
+            checks: [
+              ['File .PSD có tối thiểu 3 Layers nội dung độc lập', 'd.isPsd && d.contentLayerCount >= 3', 'Hãy đặt ảnh nền, lớp tia sáng, lớp chữ ký và lớp Curves trên các Layer riêng biệt trong cùng 1 file .PSD.'],
+              ['Có Layer sử dụng chế độ hòa trộn khử nền đen: Screen hoặc Linear Dodge', 'd.layers.some(l => l.blendMode === "Screen" || l.blendMode === "Linear Dodge" || l.blendMode === "Lighten" || l.blendMode === "Color Dodge")', 'Chưa thấy Layer nào đặt chế độ Screen hoặc Linear Dodge! Hãy chọn layer Tia sáng nền đen và đổi ô Normal thành Screen.'],
+              ['Có Layer sử dụng chế độ hòa trộn khử nền trắng: Multiply (hoặc Darken)', 'd.layers.some(l => l.blendMode === "Multiply" || l.blendMode === "Darken" || l.blendMode === "Linear Burn")', 'Chưa thấy Layer nào đặt chế độ Multiply! Hãy chọn layer Chữ ký nền trắng và đổi ô Normal thành Multiply.'],
+              ['Có sử dụng lớp điều chỉnh ánh sáng Curves Adjustment Layer', 'd.adjustments.includes("Curves")', 'Chưa thấy lớp Curves Adjustment Layer! Bấm nút tròn nửa đen-trắng ở đáy bảng Layers và chọn Curves.'],
+            ],
+          },
+          hint: 'Ghi nhớ quy tắc vật lý của Blend Modes: nhóm Lighten / Screen luôn làm MÀU ĐEN trong suốt; nhóm Darken / Multiply luôn làm MÀU TRẮNG trong suốt.',
+          solution: `Cấu trúc bảng Layers cần dựng trên Photoshop:
+1. [◐] Curves 1 (Adjustment Layer — kéo nhẹ S-Curve tăng tương phản)
+2. [▣] chu-ky-muc-nen-trang  — Blend Mode: Multiply
+3. [▣] anh-sang-flare-nen-den — Blend Mode: Screen
+4. [▣] chai-nuoc-hoa-studio   — Blend Mode: Normal
 
-1. Kiểm soát tương phản:
-
-2. Ghép lớp khói / hạt sáng nền đen:
-
-3. Ghép lớp chữ ký mực trên nền giấy trắng:
-
-4. Phối màu tổng thể (Color Grading):
-`,
-          ps: [
-            ['Dùng Curves kéo S-Curve để kiểm soát tương phản sáng tối', '/curves[\\s\\S]*(s-curve|chữ\\s*s|tương\\s*phản|contrast)/i', 'Hãy nêu rõ sử dụng Curves với đường cong S-Curve để tăng tương phản.'],
-            ['Áp chế độ hòa trộn Screen (hoặc Linear Dodge) để khử nền đen của khói/hạt sáng', '/(screen|linear\\s*dodge)[\\s\\S]*(đen|khói|sáng)|(đen|khói|sáng)[\\s\\S]*(screen|linear\\s*dodge)/i', 'Lớp khói/ánh sáng nền đen cần dùng Blend Mode là Screen hoặc Linear Dodge.'],
-            ['Áp chế độ hòa trộn Multiply để khử nền trắng của chữ ký/texture', '/multiply[\\s\\S]*(trắng|chữ\\s*ký|mực|texture)|(trắng|chữ\\s*ký|mực|texture)[\\s\\S]*multiply/i', 'Lớp chữ ký trên nền giấy trắng cần dùng Blend Mode là Multiply.'],
-            ['Chạy Camera Raw Filter trên Smart Object để Color Grading không phá hủy', '/camera\\s*raw[\\s\\S]*smart\\s*object|smart\\s*object[\\s\\S]*camera\\s*raw/i', 'Hãy chỉ rõ chạy Camera Raw Filter trên một Smart Object để chỉnh sửa lại được bất cứ lúc nào.'],
-          ],
-          hint: 'Điền đúng 4 mảnh ghép: Curves (S-Curve tăng tương phản), Screen cho lớp khói nền đen, Multiply cho lớp chữ ký nền trắng, và Camera Raw Filter áp trên Smart Object.',
-          solution: `# Công thức Hậu kỳ Ánh sáng & Màu sắc Poster
-
-1. Kiểm soát tương phản:
-- Tạo lớp Curves Adjustment Layer và kéo nhẹ đường S-Curve để làm sâu vùng Shadows và tôn vùng Highlights.
-
-2. Ghép lớp khói / hạt sáng nền đen:
-- Đổi Blend Mode của layer khói nền đen sang Screen để ẩn hoàn toàn màu đen và giữ lại làn khói sáng mềm mại.
-
-3. Ghép lớp chữ ký mực trên nền giấy trắng:
-- Đổi Blend Mode của layer chữ ký nền giấy trắng sang Multiply để phần giấy trắng trong suốt hoàn toàn, chỉ giữ lại nét mực.
-
-4. Phối màu tổng thể (Color Grading):
-- Đóng gói tổ hợp thành Smart Object rồi chạy Camera Raw Filter để chỉnh Color Grading (Teal & Orange) dưới dạng Smart Filter không phá hủy.`,
+Lưu Ctrl + S thành file .PSD rồi thả vào khung bên phải.`,
         },
       ],
     },
@@ -661,67 +626,70 @@
       tasks: [
         {
           id: 'ps-retouch-pipeline',
-          title: 'Thiết kế Tháp Layer Retouch Chân dung Thương mại 3 Tầng',
+          title: 'Thực hành Photoshop: Dựng Tháp Retouch Da (Frequency Separation + Dodge & Burn)',
           level: 'Khó',
           lessons: ['ps11', 'ps12', 'ps13'],
-          file: 'retouch-stack.md',
-          brief: 'Ảnh bìa tạp chí đòi hỏi làn da sạch tì vết, chuyển khối mượt nhưng phóng to 200% vẫn thấy rõ hạt da thật. Hãy thiết lập đúng thứ tự 3 tầng Layer Retouch từ dưới lên trên.',
+          file: 'portrait-retouch.psd',
+          brief: 'Mở ảnh mẫu Chân dung luyện Retouch (hoặc ảnh chân dung bất kỳ) trong Photoshop, thực hành nhặt sạch đốm mụn trên Layer rỗng, dựng cặp Layer tách tần số Frequency Separation (với lớp High Frequency ở chế độ Linear Light) và tạo lớp Dodge & Burn tôn khối khuôn mặt!',
           steps: [
-            'Tầng 1 (Dọn mụn & rác): Tạo Blank Layer rỗng, dùng Spot Healing / Clone Stamp với chế độ Sample: Current & Below (hoặc All Layers).',
-            'Tầng 2 (Tách tần số Frequency Separation): Tách lớp Low Frequency (Gaussian Blur giữ màu/khối) và lớp High Frequency (Apply Image + chế độ hòa trộn Linear Light giữ hạt lỗ chân lông).',
-            'Tầng 3 (Điêu khắc khối Dodge & Burn): Tạo cặp lớp Curves Dodge (Sáng) và Burn (Tối) có mặt nạ đen, dùng cọ mềm trắng với Flow thấp (1%–4%).',
-            'Cam kết không dùng bộ lọc làm mờ bệt phẳng mất chi tiết lỗ chân lông tự nhiên.',
+            'Mở ảnh chân dung trong Photoshop → Tạo 1 Layer rỗng mới (Ctrl + Shift + N), chọn Spot Healing Brush (J) bật "Sample All Layers" trên thanh Options để chấm sạch các đốm mụn.',
+            'Nhân đôi 2 bản từ ảnh đã sạch mụn đặt tên "Low" (làm mờ nhẹ bằng Filter > Blur > Gaussian Blur 6px) và "High" (vào Image > Apply Image: Layer = Low, Blending = Subtract, Scale = 2, Offset = 128 → Đổi Blend Mode của lớp High sang "Linear Light").',
+            'Tạo cặp lớp Curves Adjustment Layer đặt tên "Dodge" (kéo sáng nhẹ, nhấn Ctrl + I đảo mặt nạ đen) và "Burn" (kéo tối nhẹ, Ctrl + I đảo mặt nạ đen) — hoặc tạo lớp 50% Gray ở chế độ Soft Light / Overlay để vuốt khối sáng tối.',
+            'Gom nhóm Retouch bằng Ctrl + G, lưu file .PSD và kéo-thả vào khung bên phải để chấm cấu trúc!',
           ],
-          starter: `# Tháp Layer Retouch Chân dung Chuẩn Studio
-<!-- Viết cấu trúc từ Tầng 1 đến Tầng 3 theo đúng chuẩn kỹ thuật -->
-
-## Tầng 1 — Dọn khuyết điểm thô (Blemish Removal)
-
-## Tầng 2 — Làm đều màu & giữ hạt da (Frequency Separation)
-
-## Tầng 3 — Cân bằng vi tương phản & tạo khối (Dodge & Burn)
-`,
-          ps: [
-            ['Tầng 1: Chấm mụn trên Blank Layer với chế độ Sample Current & Below / All Layers', '/(current\\s*(&|and)\\s*below|all\\s*layers)[\\s\\S]*(healing|clone)|(healing|clone)[\\s\\S]*(current\\s*(&|and)\\s*below|all\\s*layers)/i', 'Tầng 1 cần dùng Spot Healing / Clone Stamp trên layer mới với chế độ Sample: Current & Below (hoặc All Layers).'],
-            ['Tầng 2: Tách Frequency Separation gồm Low Frequency và High Frequency ở chế độ Linear Light', '/frequency\\s*separation[\\s\\S]*linear\\s*light|low\\s*frequency[\\s\\S]*high\\s*frequency[\\s\\S]*linear\\s*light/i', 'Tầng 2 cần nêu rõ Frequency Separation với lớp High Frequency đặt Blend Mode là Linear Light.'],
-            ['Tầng 3: Dodge & Burn bằng cặp Curves mặt nạ đen với cọ Flow thấp (1–4%)', '/dodge\\s*(&|and)\\s*burn[\\s\\S]*flow[\\s\\S]*[1-5]\\s*%/i', 'Tầng 3 cần chỉ rõ kỹ thuật Dodge & Burn dùng cọ mềm với Flow thấp (1%–4%).'],
-          ],
-          hint: 'Đảm bảo có đủ 3 từ khóa kỹ thuật cốt lõi: (1) Spot Healing / Clone Stamp với Current & Below, (2) Frequency Separation với Low/High Frequency + Linear Light, (3) Dodge & Burn với cọ Flow 1%–4%.',
-          solution: `# Tháp Layer Retouch Chân dung Chuẩn Studio
-
-## Tầng 1 — Dọn khuyết điểm thô (Blemish Removal)
-- Tạo một Blank Layer rỗng ngay trên ảnh gốc, chọn Spot Healing Brush và Clone Stamp với thiết lập Sample: Current & Below để nhặt sạch mụn và sợi tóc vương mà không chạm vào ảnh gốc.
-
-## Tầng 2 — Làm đều màu & giữ hạt da (Frequency Separation)
-- Dựng nhóm Frequency Separation gồm lớp Low Frequency (chứa màu sắc & chuyển sáng) và lớp High Frequency đặt chế độ hòa trộn Linear Light (giữ nguyên cấu trúc lỗ chân lông tự nhiên).
-
-## Tầng 3 — Cân bằng vi tương phản & tạo khối (Dodge & Burn)
-- Tạo cặp lớp Curves Dodge & Burn với mặt nạ đen (Ctrl + I), dùng Brush trắng mềm (Hardness 0%) với Flow 2% để làm đều vùng da loang sáng và tôn sống mũi, gò má.`,
+          psd: {
+            accept: '.psd,.psb',
+            formatLabel: 'Nộp file .PSD chứa tháp Layer Retouch chân dung',
+            samples: [
+              ['portrait', 'Tải ảnh mẫu: Chân dung luyện Retouch (.PNG)'],
+            ],
+            checks: [
+              ['File .PSD bảo toàn ảnh gốc với tối thiểu 4 Layers xử lý riêng biệt', 'd.isPsd && d.contentLayerCount >= 4', 'Cần ít nhất 4 Layers (Ảnh gốc, lớp chấm mụn / Low & High Frequency, lớp Dodge & Burn) — không gộp Flatten!'],
+              ['Có lớp chi tiết hạt da (High Frequency) đặt chế độ hòa trộn Linear Light', 'd.layers.some(l => l.blendMode === "Linear Light" || l.blendMode === "Vivid Light")', 'Trong kỹ thuật Frequency Separation, lớp High Frequency cần đổi Blend Mode từ Normal sang "Linear Light".'],
+              ['Có lớp Dodge & Burn (Curves có mặt nạ hoặc Layer chế độ Soft Light / Overlay)', 'd.adjustments.filter(a => a === "Curves").length >= 1 || d.layers.some(l => l.blendMode === "Soft Light" || l.blendMode === "Overlay")', 'Hãy tạo ít nhất 1 lớp Curves Adjustment Layer (hoặc lớp 50% Gray chế độ Soft Light / Overlay) để làm Dodge & Burn.'],
+            ],
+          },
+          hint: 'Công thức chuẩn của Apply Image cho ảnh 8-bit trong Frequency Separation: Layer = [Tên lớp Low], Blending = Subtract, Scale = 2, Offset = 128. Bấm OK xong đổi ngay Blend Mode của lớp High sang "Linear Light" thì ảnh sẽ trông giống hệt ban đầu!',
+          solution: `Cấu trúc cây Layer chuẩn trong Photoshop:
+📁 Retouch Group (Ctrl + G)
+ ├── [◐] Burn (Curves kéo tối + Ctrl+I đảo mặt nạ đen, cọ trắng Flow 2%)
+ ├── [◐] Dodge (Curves kéo sáng + Ctrl+I đảo mặt nạ đen, cọ trắng Flow 2%)
+ ├── [▣] High Frequency — Blend Mode: Linear Light (Apply Image từ lớp Low)
+ ├── [▣] Low Frequency  — Blend Mode: Normal (Gaussian Blur 6px, dùng Mixer Brush/Lasso Blur làm đều da)
+ └── [▣] Blemish Clean  — Blank Layer nhặt mụn (Spot Healing: Sample All Layers)
+🔒 Background (giữ nguyên để Alt+Click so sánh Before/After)`,
         },
         {
           id: 'ps-retouch-project',
-          title: 'Thực hành trên Photoshop: Retouch hoàn chỉnh 1 ảnh chân dung',
-          level: 'Vừa',
-          lessons: ['ps11', 'ps12', 'ps13'],
-          file: 'retouch-log.md',
-          brief: 'Tải 1 bức ảnh chân dung độ phân giải cao từ Unsplash (link ở phần Tài nguyên) và mở phần mềm Adobe Photoshop trên máy của bạn để thực hành trọn vẹn quy trình Retouch 3 tầng.',
+          title: 'Thực hành Photoshop: Xóa sạch Vật thể thừa không phá hủy ảnh gốc',
+          level: 'Dễ',
+          lessons: ['ps11'],
+          file: 'clean-background.psd',
+          brief: 'Tải ảnh mẫu "Bối cảnh thiên nhiên" có chứa tấm biển báo màu đỏ thừa ở tiền cảnh. Hãy mở trên Photoshop và xóa sạch tấm biển báo + cột sắt sao cho thảm cỏ và dãy núi liền mạch tự nhiên mà ảnh gốc bên dưới vẫn còn nguyên vẹn!',
           steps: [
-            'Mở ảnh chân dung trong Photoshop, nhân đôi ảnh gốc và tạo Layer rỗng nhặt sạch mụn/tóc thừa (Sample: Current & Below).',
-            'Thực hiện Frequency Separation làm mịn vùng chuyển màu da trên lớp Low Frequency mà vẫn giữ rõ lỗ chân lông trên lớp High Frequency.',
-            'Tạo nhóm Dodge & Burn tôn khối sáng sống mũi, trán, cằm và làm sáng nhẹ tròng mắt.',
-            'Bấm giữ phím Alt click vào biểu tượng con mắt của Layer Background để so sánh Before / After ở mức phóng đại 100%, rồi lưu file .PSD.',
+            'Tải ảnh mẫu "Bối cảnh thiên nhiên" bên dưới và mở trong Adobe Photoshop.',
+            'Tạo một Layer rỗng mới đặt tên "Clean" (hoặc nhân đôi Background bằng Ctrl + J) — tuyệt đối không xóa trực tiếp trên lớp Background gốc.',
+            'Sử dụng Spot Healing Brush, Clone Stamp (giữ Alt lấy mẫu vùng cỏ/núi lân cận), Content-Aware Fill hoặc Remove Tool để xóa sạch biển báo màu đỏ và chiếc cột.',
+            'Lưu file .PSD (có tối thiểu 2 Layers để đối chiếu Before / After) rồi thả vào khung bên phải!',
           ],
-          starter: `# Nhật ký thực hành Retouch chân dung trên máy
-- Nguồn ảnh sử dụng: 
-- Thông số Radius Gaussian Blur đã chọn cho lớp Low Frequency (px): 
-- Ghi chú kinh nghiệm rút ra khi đi cọ Dodge & Burn: 
-`,
-          hint: 'Với ảnh chân dung từ 12–24MP, thông số Gaussian Blur cho lớp Low Frequency thường nằm trong khoảng 5px – 9px (đủ làm mờ hạt lỗ chân lông nhưng vẫn nhận ra đường nét khuôn mặt).',
-          solution: `# Nhật ký thực hành Retouch chân dung trên máy
-- Nguồn ảnh sử dụng: Studio Portrait 4000x6000px (Unsplash)
-- Thông số Radius Gaussian Blur cho lớp Low Frequency: 7.5 px
-- Apply Image cho High Frequency: Subtract, Scale 2, Offset 128, Blend Mode Linear Light.
-- Dodge & Burn: 2 lớp Curves mặt nạ đen, cọ trắng Flow 2%, giữ trọn kết cấu da thật 100%.`,
+          psd: {
+            accept: '.psd,.psb',
+            formatLabel: 'Nộp file .PSD xóa vật thể trên Layer riêng',
+            samples: [
+              ['landscape-clean', 'Tải ảnh mẫu: Bối cảnh có biển báo thừa (.PNG)'],
+            ],
+            checks: [
+              ['Đúng định dạng gốc .PSD từ Adobe Photoshop', 'd.isPsd === true', 'Vui lòng lưu file dưới dạng .PSD để giữ lớp đối chiếu Before / After.'],
+              ['Thực hiện xóa vật thể không phá hủy (giữ lại ảnh gốc + ít nhất 1 Layer chỉnh sửa phía trên)', 'd.hasRealLayers && d.contentLayerCount >= 2', 'File chỉ có 1 Layer duy nhất. Hãy nhân đôi ảnh gốc (Ctrl + J) hoặc tạo Blank Layer mới (bật Sample All Layers) để sửa không phá hủy ảnh gốc nhé!'],
+              ['Kích thước khung hình giữ nguyên độ nét gốc (>= 1000 × 1000 px)', 'd.width >= 1000 && d.height >= 1000', 'Đừng thu nhỏ kích thước ảnh gốc khi xóa vật thể (kích thước mẫu là 1200 × 1200 px).'],
+            ],
+          },
+          hint: 'Khi xóa vật thể cắt ngang qua đường ranh giới giữa núi và thảm cỏ, dùng Clone Stamp (phím S): giữ Alt click đúng vào đường ranh giới cỏ-núi bên cạnh để gióng thẳng hàng rồi mới tô đè lên chiếc cột!',
+          solution: `Thao tác nhanh trên Photoshop:
+1. Mở boi-canh-thien-nhien.png trong Photoshop.
+2. Nhấn Ctrl + Shift + N tạo Layer mới đặt tên "Remove Sign".
+3. Chọn Clone Stamp Tool (S) hoặc Spot Healing Brush (J) → Trên thanh Options phía trên cùng, đổi Sample thành "Current & Below" (hoặc "All Layers").
+4. Chấm và đắp cỏ/núi xóa sạch tấm biển "XÓA BỎ" cùng chân cột → Nhấn Ctrl + S lưu file .PSD và thả vào khung chấm.`,
         },
       ],
     },
@@ -776,74 +744,78 @@
       tasks: [
         {
           id: 'ps-compositing-match',
-          title: 'Quy trình 4 bước Cắt ghép & Đồng bộ Ánh sáng – Màu – Bóng đổ',
-          level: 'Vừa',
+          title: 'Thực hành Photoshop: Ghép Sản phẩm vào Bối cảnh Thiên nhiên (Khớp sáng + Bóng đổ)',
+          level: 'Khó',
           lessons: ['ps15', 'ps16'],
-          file: 'compositing-checklist.md',
-          brief: 'Để ghép một chai mỹ phẩm chụp trong Studio vào bối cảnh tảng đá giữa rừng sương mù mà nhìn chân thực như chụp trực tiếp tại hiện trường, hãy hoàn thiện checklist kỹ thuật 4 bước.',
+          file: 'product-compositing.psd',
+          brief: 'Tải bộ đôi ảnh "Bối cảnh thiên nhiên" và "Chai nước hoa Studio", thực hành ghép chai nước hoa đặt lên thảm cỏ giữa thiên nhiên sao cho hòa quyện hoàn hảo nhờ Layer Mask, lớp chỉnh màu gắn Clipping Mask và lớp bóng đổ chế độ Multiply!',
           steps: [
-            'Bước 1 — Phối cảnh & Hướng sáng: Căn khớp đường chân trời (Horizon Line / Perspective) và hướng nguồn sáng chính giữa chủ thể và nền.',
-            'Bước 2 — Đồng bộ Sắc độ (Luminosity): Tạo Check Layer Trắng Đen (Black & White hoặc Solid Color chế độ Color) rồi dùng Curves (gắn Clipping Mask) khớp điểm Đen (Shadows) và điểm Trắng (Highlights).',
-            'Bước 3 — Khớp Màu môi trường & Ánh sáng ven (Color Match & Rim Light): Dùng Curves RGB / Color Balance khớp nhiệt độ màu và vẽ nhẹ Rim Light ôm theo viền chủ thể.',
-            'Bước 4 — Bóng đổ vật lý 2 lớp: Vẽ riêng lớp Contact Shadow (đậm, sắc ở khe chạm) và Cast Shadow (mờ dần khi ra xa ở chế độ Multiply).',
+            'Mở ảnh "Bối cảnh thiên nhiên" làm nền trong Photoshop, sau đó kéo ảnh "Chai nước hoa Studio" vào (tự động là Smart Object) và tách sạch phông xanh của chai bằng Layer Mask.',
+            'Tạo ít nhất 1 lớp Adjustment Layer (Curves hoặc Color Balance) ngay trên Layer chai nước hoa và nhấn Ctrl + Alt + G (Clipping Mask) để khớp độ sáng & ánh nắng vàng ấm của bối cảnh.',
+            'Tạo 1 Layer mới ngay dưới chân chai nước hoa, đổi Blend Mode sang "Multiply" rồi dùng Brush đen mềm bẹt dẹt (hoặc đổ bóng) vẽ lớp bóng tiếp xúc (Contact Shadow) dưới đáy chai.',
+            'Lưu file .PSD hoàn chỉnh và thả vào khung chấm điểm!',
           ],
-          starter: `# Quy trình 4 bước Ghép sản phẩm vào Bối cảnh thực
-<!-- Viết chi tiết kỹ thuật cho từng bước -->
+          psd: {
+            accept: '.psd,.psb',
+            formatLabel: 'Nộp file .PSD ghép cảnh hoàn chỉnh',
+            samples: [
+              ['landscape-clean', '1. Ảnh nền Bối cảnh thiên nhiên (.PNG)'],
+              ['product', '2. Ảnh chủ thể Chai nước hoa (.PNG)'],
+            ],
+            checks: [
+              ['File .PSD có đầy đủ các lớp ghép cảnh (>= 3 Layers)', 'd.isPsd && d.contentLayerCount >= 3', 'Cần có ít nhất 3 Layers riêng biệt: Bối cảnh nền, Chủ thể sản phẩm và Bóng đổ / Lớp chỉnh sáng.'],
+              ['Chủ thể được tách nền không phá hủy bằng Layer Mask hoặc Vector Mask', 'd.anyMasks >= 1', 'Hãy tách nền chai sản phẩm bằng Layer Mask hoặc Vector Mask thay vì xóa trực tiếp.'],
+              ['Có lớp chỉnh màu/sáng gắn Clipping Mask (Ctrl + Alt + G) vào riêng chủ thể', 'd.clippingMasks >= 1', 'Hãy thêm 1 lớp Curves hoặc Color Balance ngay trên chủ thể rồi nhấn Ctrl + Alt + G để khớp màu với bối cảnh mà không làm đổi màu nền.'],
+              ['Có lớp Bóng đổ (Shadow) đặt chế độ hòa trộn Multiply', 'd.layers.some(l => l.blendMode === "Multiply")', 'Hãy tạo 1 Layer bóng đổ dưới đáy chai và đổi Blend Mode sang "Multiply" để bóng hòa tự nhiên vào thảm cỏ.'],
+            ],
+          },
+          hint: 'Mẹo vẽ Contact Shadow siêu thật: Tạo Layer mới dưới đáy chai → Chọn Brush tròn mềm màu đen → Trong bảng Brush Settings bóp dẹt vòng tròn cọ nằm ngang → Chấm 1 điểm đậm sát khe đáy chai, chấm 1 điểm to hơn mờ hơn tỏa ra xa theo hướng ngược mặt trời → Đổi Blend Mode sang Multiply!',
+          solution: `Cấu trúc cây Layer chuẩn cho bài Ghép cảnh (từ trên xuống dưới):
+1. [◐]↳ Curves / Color Balance (Clipping Mask Ctrl+Alt+G khớp ánh nắng cho chai)
+2. [▣] Chai nước hoa + [Layer Mask tách nền]
+3. [▣] Contact & Cast Shadow — Blend Mode: Multiply (nằm ngay dưới chai)
+4. [▣] Bối cảnh thiên nhiên (đã xóa biển báo thừa)
 
-1. Phối cảnh & Hướng sáng:
-
-2. Đồng bộ độ sáng tối (Luminosity):
-
-3. Khớp màu môi trường & Rim Light:
-
-4. Hệ thống bóng đổ 2 lớp:
-`,
-          ps: [
-            ['Khớp đường chân trời / phối cảnh (Horizon / Perspective) và hướng nguồn sáng', '/(chân\\s*trời|horizon|phối\\s*cảnh|perspective)/i', 'Bước 1 cần kiểm tra và khớp đường chân trời (Horizon) / phối cảnh (Perspective).'],
-            ['Dùng Check Layer Trắng Đen + Curves Clipping Mask để khớp sắc độ sáng tối (Luminosity)', '/(black\\s*(&|and)\\s*white|trắng\\s*đen|luminosity)[\\s\\S]*curves|curves[\\s\\S]*(black\\s*(&|and)\\s*white|trắng\\s*đen|luminosity)/i', 'Bước 2 cần dùng lớp kiểm tra Trắng Đen (Black & White / Luminosity) kết hợp Curves để khớp độ sáng tối.'],
-            ['Khớp ám màu môi trường và bổ sung ánh sáng ven (Rim Light)', '/rim\\s*light|ánh\\s*sáng\\s*ven/i', 'Bước 3 cần bổ sung kỹ thuật tạo ánh sáng ven (Rim Light) để chủ thể hòa quyện với ánh sáng hậu cảnh.'],
-            ['Vẽ bóng đổ 2 lớp gồm Contact Shadow và Cast Shadow (Multiply)', '/contact\\s*shadow[\\s\\S]*cast\\s*shadow|bóng\\s*tiếp\\s*xúc[\\s\\S]*bóng\\s*đổ/i', 'Bước 4 cần tách rõ 2 lớp bóng: Contact Shadow (bóng tiếp xúc) và Cast Shadow (bóng đổ xa).'],
-          ],
-          hint: 'Nhắc đầy đủ các mắt xích cốt lõi: đường chân trời / phối cảnh (Horizon / Perspective), lớp kiểm tra Black & White + Curves khớp Luminosity, ánh sáng ven Rim Light, và bóng đổ 2 lớp Contact Shadow + Cast Shadow.',
-          solution: `# Quy trình 4 bước Ghép sản phẩm vào Bối cảnh thực
-
-1. Phối cảnh & Hướng sáng:
-- Căn chỉnh góc đặt chai sản phẩm khớp với đường chân trời (Horizon Line / Perspective) của tảng đá và xác định đúng hướng nguồn sáng chính từ phía sau.
-
-2. Đồng bộ độ sáng tối (Luminosity):
-- Bật lớp kiểm tra Black & White ở trên cùng, sau đó dùng Curves gắn Clipping Mask vào sản phẩm để nâng điểm đen (Black Point) khớp với độ mù sương của rừng.
-
-3. Khớp màu môi trường & Rim Light:
-- Dùng Curves từng kênh R/G/B khớp tông xanh lạnh của môi trường và vẽ thêm lớp Rim Light (ánh sáng ven) ôm nhẹ dọc hai cạnh chai nơi ngược sáng.
-
-4. Hệ thống bóng đổ 2 lớp:
-- Vẽ lớp Contact Shadow đậm, sắc nét ngay khe đáy chai chạm mặt đá và lớp Cast Shadow tỏa dài chế độ Multiply với độ nhòe Gaussian Blur tăng dần.`,
+Nhấn Ctrl + S lưu file .PSD rồi thả vào khung bên phải.`,
         },
         {
           id: 'ps-banner-project',
-          title: 'Thực hành trên Photoshop: Thiết kế Banner Quảng cáo 1200×1200px',
+          title: 'Thực hành Photoshop: Thiết kế Banner Quảng cáo Vuông 1200 × 1200 px hoàn chỉnh',
           level: 'Vừa',
           lessons: ['ps14', 'ps15'],
-          file: 'banner-project.md',
-          brief: 'Áp dụng bài học của Thùy Uyên & Design AZ để tự tay thiết kế một Banner Social Media thương mại kích thước vuông 1200×1200px (72 PPI, sRGB) cho sản phẩm bất kỳ bạn yêu thích.',
+          file: 'social-banner-1200.psd',
+          brief: 'Vận dụng tư duy bố cục và Typography của Thùy Uyên & Design AZ để tự tay thiết kế một Banner Social Media hoàn chỉnh đúng chuẩn 1200 × 1200 px (hệ màu RGB), phân cấp ít nhất 2 lớp chữ (Tiêu đề + Mô tả/CTA), chủ thể Smart Object và chia Group gọn gàng!',
           steps: [
-            'Khởi tạo file 1200×1200px, hệ màu RGB (sRGB), thiết lập lưới căn lề an toàn (Guides cách mép 60px).',
-            'Tách nền sản phẩm sạch sẽ, chuyển thành Smart Object, đặt trên bục/nền có chiều sâu kèm Contact Shadow + Rim Light.',
-            'Thiết kế cụm Typography phân cấp 3 tầng rõ ràng (Tiêu đề lớn đậm, Dòng mô tả gọn, Nút CTA nổi bật) không bóp méo tỷ lệ phông chữ.',
-            'Lưu file gốc .PSD chia Group gọn gàng và xuất thêm 1 bản .JPG/.PNG bằng Export As (Convert to sRGB).',
+            'Nhấn Ctrl + N tạo khung thiết kế vuông Width = 1200 Pixels, Height = 1200 Pixels, Resolution = 72 Pixels/Inch, Color Mode = RGB Color.',
+            'Đưa ảnh sản phẩm (dùng ảnh Chai nước hoa mẫu hoặc sản phẩm bất kỳ bạn thích) vào thiết kế dưới dạng Smart Object, thêm nền chuyển sắc / hiệu ứng ánh sáng.',
+            'Dùng công cụ Type Tool (phím T) thiết kế tối thiểu 2 lớp chữ riêng biệt để phân cấp thị giác: 1 Tiêu đề chính lớn đậm và 1 Dòng phụ đề / Nút kêu gọi hành động (CTA).',
+            'Gom các thành phần vào ít nhất 1 Group (Ctrl + G), lưu file gốc .PSD và thả vào khung bên phải!',
           ],
-          starter: `# Ghi chú dự án Banner 1200x1200px
-- Sản phẩm lựa chọn: 
-- Cặp Font chữ sử dụng (Tiêu đề + Nội dung): 
-- Bảng màu chủ đạo (Mã HEX): 
-- Đường dẫn lưu file trên máy: 
-`,
-          hint: 'Giữ khoảng trống an toàn (Safe Margin) ít nhất 5%–8% quanh 4 mép banner để bố cục thoáng đãng và không bị lẹm chữ trên giao diện điện thoại.',
-          solution: `# Ghi chú dự án Banner 1200x1200px
-- Sản phẩm lựa chọn: Tai nghe chống ồn không dây
-- Cặp Font chữ: Plus Jakarta Sans ExtraBold (Tiêu đề) + Be Vietnam Pro Medium (Mô tả & CTA)
-- Bảng màu chủ đạo: Nền Midnight #0F172A · Nhấn Cyan #38BDF8 · Chữ #F8FAFC
-- Đã lưu bản gốc banner-headphone.psd (3 Group) và xuất banner-headphone-web.jpg (sRGB).`,
+          psd: {
+            accept: '.psd,.psb',
+            formatLabel: 'Nộp file thiết kế Banner .PSD (1200 × 1200 px)',
+            samples: [
+              ['product', 'Tải ảnh mẫu: Chai nước hoa Studio (.PNG)'],
+              ['flare-black', 'Tải hiệu ứng: Tia sáng Flare (.PNG)'],
+            ],
+            checks: [
+              ['Kích thước chuẩn Banner Social vuông: 1200 × 1200 px · Hệ màu RGB', 'd.isPsd && Math.abs(d.width - 1200) <= 4 && Math.abs(d.height - 1200) <= 4 && d.colorMode === "RGB"', 'File cần là .PSD kích thước đúng 1200 × 1200 Pixels và ở hệ màu RGB Color (Image > Mode > RGB Color).'],
+              ['Sản phẩm / hình ảnh được quản lý dưới dạng Smart Object', 'd.smartObjects >= 1', 'Hãy chuyển Layer hình ảnh sản phẩm thành Smart Object (Chuột phải > Convert to Smart Object).'],
+              ['Phân cấp Typography với tối thiểu 2 lớp chữ (Type Layers) còn sửa được nội dung', 'd.textLayers >= 2', 'Banner cần ít nhất 2 lớp chữ Type Layer riêng biệt (ví dụ: 1 lớp Tiêu đề lớn + 1 lớp Mô tả hoặc chữ trên nút CTA, không Rasterize chữ).'],
+              ['Tổ chức cây Layer chuyên nghiệp có chia thư mục Group (Ctrl + G)', 'd.groups >= 1', 'Hãy chọn các Layer cùng cụm (ví dụ cụm Chữ hoặc cụm Nền) và nhấn Ctrl + G tạo ít nhất 1 Group.'],
+            ],
+          },
+          hint: 'Khi kéo ảnh từ ngoài Explorer thẳng vào một file Photoshop đang mở sẵn, Photoshop sẽ tự động biến ảnh đó thành Smart Object ngay lập tức!',
+          solution: `Gợi ý bố cục Banner 1200 × 1200 px trên Photoshop:
+- Khởi tạo: Ctrl + N → 1200 × 1200 Pixels · 72 PPI · RGB Color.
+- 📁 Group [TEXT & CTA] (Ctrl + G)
+   ├── [T] MUA NGAY - GIẢM 30% (Font đậm vừa, đặt trên khung nút Shape bo góc)
+   ├── [T] Hương thơm tinh tế lưu hương 12 giờ (Font mảnh, cỡ 28pt)
+   └── [T] LUMIÈRE GOLD (Font dày ExtraBold, cỡ 84pt, Tracking +40)
+- 📁 Group [PRODUCT]
+   ├── [▣] Tia sáng Flare (Blend Mode: Screen)
+   └── [▣] Chai nước hoa (Smart Object + Layer Mask)
+- [◐] Gradient Fill / Background tối sang trọng.`,
         },
       ],
     },
@@ -898,108 +870,72 @@
       tasks: [
         {
           id: 'ps-jsx-watermark',
-          title: 'Viết kịch bản Photoshop ExtendScript (.jsx) Xuất ảnh Web an toàn',
-          level: 'Khó',
+          title: 'Thực hành Photoshop: Xuất Sticker Sản phẩm Nền trong suốt (.PNG Alpha)',
+          level: 'Dễ',
           lessons: ['ps17', 'ps18'],
-          file: 'export-web.jsx',
-          brief: 'Photoshop tích hợp sẵn trình thông dịch JavaScript (ExtendScript .jsx) tại menu File > Scripts > Browse. Hãy hoàn thiện kịch bản .jsx tự động thu nhỏ bản sao của tài liệu đang mở về chuẩn Web (tối đa 1600px, hệ màu sRGB) và xuất JPEG mà KHÔNG làm hỏng file .PSD gốc!',
+          file: 'product-cutout.png',
+          brief: 'Khách hàng Thương mại điện tử cần một file ảnh sản phẩm ĐÃ TÁCH SẠCH NỀN (nền caro trong suốt thực sự) để chèn lên Website mà không bị dính khung màu trắng. Hãy tách nền trên Photoshop và dùng Export As để xuất ra đúng file .PNG có kênh Alpha trong suốt!',
           steps: [
-            'Kiểm tra an toàn `app.documents.length > 0` trước khi truy cập `app.activeDocument`.',
-            'Nhân đôi tài liệu sang bản tạm bằng `.duplicate()` để mọi thao tác resize/convert không làm hỏng file .PSD gốc đang mở.',
-            'Chuyển hệ màu sang sRGB (`convertProfile` hoặc `ChangeMode.RGB`) và gọi `.resizeImage(...)` để thu chiều ngang về chuẩn Web.',
-            'Xuất file bằng `exportDocument(..., ExportType.SAVEFORWEB, ...)` và đóng bản sao tạm bằng `.close(SaveOptions.DONOTSAVECHANGES)`.',
+            'Mở file sản phẩm đã tách nền ở bài trước (hoặc mở ảnh mẫu "Chai nước hoa Studio" và tách nền bằng Layer Mask / Remove Background).',
+            'Tắt con mắt ẩn toàn bộ các Layer phông nền phía dưới đi sao cho xung quanh sản phẩm hiện rõ lớp lưới ô vuông caro trắng-xám (Transparency).',
+            'Vào menu File > Export > Export As... (hoặc Ctrl + Alt + Shift + W), chọn Format: PNG, bật tích dấu kiểm "Transparency" và "Convert to sRGB".',
+            'Xuất file .PNG ra máy và kéo-thả file .PNG đó vào khung bên phải để hệ thống quét kiểm tra kênh Alpha trong suốt!',
           ],
-          starter: `// Kịch bản tự động xuất ảnh Web chuẩn sRGB cho Adobe Photoshop (.jsx)
-// Chạy tại: File > Scripts > Browse...
-
-function exportSafeWebCopy() {
-  // 1. Kiểm tra có tài liệu nào đang mở hay không
-  
-  // 2. Tạo bản sao tạm (.duplicate()) từ app.activeDocument
-  
-  // 3. Resize & chuyển hệ màu chuẩn sRGB trên bản sao
-  
-  // 4. Xuất SaveForWeb JPEG & đóng bản tạm không lưu đè
-}
-
-exportSafeWebCopy();
-`,
-          ps: [
-            ['Kiểm tra an toàn app.documents.length trước khi lấy app.activeDocument', '/app\\.documents\\.length[\\s\\S]*app\\.activeDocument/i', 'Hãy kiểm tra `if (app.documents.length === 0) return;` trước khi gọi `app.activeDocument`.'],
-            ['Tạo bản sao tạm bằng .duplicate() để bảo vệ file .PSD gốc', '/\\.duplicate\\s*\\(/', 'Bắt buộc gọi `.duplicate()` để thao tác resize không phá hỏng cây Layer của file .PSD gốc.'],
-            ['Thu phóng kích thước bằng .resizeImage(...) và chuẩn hóa hệ màu RGB / sRGB', '/\\.resizeImage\\s*\\([\\s\\S]*(sRGB|ChangeMode\\.RGB)|(sRGB|ChangeMode\\.RGB)[\\s\\S]*\\.resizeImage\\s*\\(/i', 'Cần chuẩn hóa hệ màu (`ChangeMode.RGB` / `sRGB`) và gọi `.resizeImage(...)` trên bản sao.'],
-            ['Xuất file qua ExportType.SAVEFORWEB và đóng bản tạm với SaveOptions.DONOTSAVECHANGES', '/ExportType\\.SAVEFORWEB[\\s\\S]*SaveOptions\\.DONOTSAVECHANGES/i', 'Hãy xuất bằng `ExportType.SAVEFORWEB` rồi đóng bản sao tạm bằng `.close(SaveOptions.DONOTSAVECHANGES)`.'],
-          ],
-          hint: 'Dùng `var src = app.activeDocument; var copy = src.duplicate();`, đổi mode `copy.changeMode(ChangeMode.RGB); copy.convertProfile("sRGB IEC61966-2.1", Intent.RELATIVECOLORIMETRIC);`, gọi `copy.resizeImage(UnitValue(1600, "px"), null, 72, ResampleMethod.BICUBICSHARPER);`, xuất `copy.exportDocument(outFile, ExportType.SAVEFORWEB, opts)` rồi `copy.close(SaveOptions.DONOTSAVECHANGES);`.',
-          solution: `// Kịch bản tự động xuất ảnh Web chuẩn sRGB cho Adobe Photoshop (.jsx)
-function exportSafeWebCopy() {
-  if (app.documents.length === 0) {
-    alert("Vui lòng mở một file thiết kế trước khi chạy Script!");
-    return;
-  }
-
-  var srcDoc = app.activeDocument;
-  var workCopy = srcDoc.duplicate("web-export-temp", true);
-
-  workCopy.changeMode(ChangeMode.RGB);
-  workCopy.convertProfile("sRGB IEC61966-2.1", Intent.RELATIVECOLORIMETRIC, true, false);
-
-  if (workCopy.width.as("px") > 1600) {
-    workCopy.resizeImage(UnitValue(1600, "px"), null, 72, ResampleMethod.BICUBICSHARPER);
-  }
-
-  var opts = new ExportOptionsSaveForWeb();
-  opts.format = SaveDocumentType.JPEG;
-  opts.includeProfile = true;
-  opts.optimized = true;
-  opts.quality = 85;
-
-  var outName = srcDoc.name.replace(/\\.[^.]+$/, "") + "-web.jpg";
-  var outFile = new File(Folder.desktop + "/" + outName);
-  workCopy.exportDocument(outFile, ExportType.SAVEFORWEB, opts);
-
-  workCopy.close(SaveOptions.DONOTSAVECHANGES);
-}
-
-exportSafeWebCopy();`,
+          psd: {
+            accept: '.png,.webp',
+            formatLabel: 'Nộp file ảnh xuất .PNG (hoặc .WEBP) có nền trong suốt',
+            samples: [
+              ['product', 'Tải ảnh mẫu: Chai nước hoa Studio (.PNG)'],
+            ],
+            checks: [
+              ['Định dạng ảnh xuất hỗ trợ kênh trong suốt (.PNG hoặc .WEBP)', 'd.ext === "png" || d.ext === "webp"', 'Định dạng .JPG không bao giờ lưu được nền trong suốt (sẽ tự biến thành nền trắng). Hãy chọn Format: PNG trong hộp thoại Export As!'],
+              ['Phát hiện kênh Alpha nền trong suốt thực sự ở vùng biên xung quanh chủ thể', 'd.hasTransparency === true && d.cornerTransparent === true', 'Ảnh .PNG của bạn vẫn đang bị phủ kín nền đặc ở các góc! Hãy nhớ tắt biểu tượng con mắt của Layer Background trước khi bấm Export As và tích chọn ô "Transparency".'],
+              ['Độ phân giải ảnh rõ nét (cạnh ngắn >= 500 px)', 'Math.min(d.width, d.height) >= 500', 'Ảnh xuất ra quá nhỏ (< 500px). Hãy giữ kích thước chiều ngang/dọc từ 500px trở lên để hiển thị sắc nét trên Web.'],
+            ],
+          },
+          hint: 'Lỗi hay gặp nhất: đã tách nền bằng Layer Mask nhưng quên TẮT CON MẮT của lớp Background màu trắng ở dưới cùng, khiến file PNG xuất ra vẫn dính nền trắng!',
+          solution: `Thao tác xuất PNG trong suốt chuẩn trên Photoshop:
+1. Mở file thiết kế sản phẩm đã có Layer Mask tách nền.
+2. Nhìn bảng Layers: tắt con mắt (Eye icon) của lớp Background bên dưới → Kiểm tra màn hình đã hiện lưới caro trắng-xám quanh sản phẩm.
+3. Nhấn Ctrl + Alt + Shift + W (File > Export > Export As...):
+   - Format: PNG
+   - Transparency: [✓] Bật tích
+   - Color Space: [✓] Convert to sRGB
+4. Bấm Export lưu file .png rồi thả vào khung bên phải.`,
         },
         {
           id: 'ps-delivery-checklist',
-          title: 'Quy chuẩn Đóng gói Bàn giao Hồ sơ Thiết kế (Web & Nhà in Offset)',
-          level: 'Dễ',
-          lessons: ['ps18'],
-          file: 'delivery-spec.md',
-          brief: 'Khi bàn giao bộ Key Visual cuối cùng cho khách hàng (vừa chạy quảng cáo Facebook/Website, vừa đem xuống nhà in Offset in Poster khổ lớn), hãy lập bảng thông số xuất file chuẩn xác 100% cho cả 3 gói tệp.',
+          title: 'Thực hành Photoshop: Xuất Banner Web chuẩn Ngang 1600 px tối ưu dung lượng (.JPG)',
+          level: 'Vừa',
+          lessons: ['ps17', 'ps18'],
+          file: 'hero-web-1600.jpg',
+          brief: 'Ở bước cuối cùng trước khi bàn giao ảnh Hero Website hoặc chạy Action hàng loạt, bạn cần xuất ra một file ảnh .JPG (hoặc .WEBP) có chiều ngang chuẩn xác 1600 px, chuyển sang hệ màu sRGB và tối ưu dung lượng nhẹ dưới 1.5 MB để trang web tải tức thì!',
           steps: [
-            'Gói 1 — Bản gốc lưu trữ (Master File): Định dạng `.psd` (hoặc `.psb` nếu > 2GB), giữ nguyên toàn bộ Layers, Smart Objects, Masks và đính kèm thư mục Phông chữ.',
-            'Gói 2 — Bản đăng Web / Mạng xã hội: Hệ màu `sRGB` (bật Convert to sRGB + Embed Color Profile), mật độ `72 PPI`, định dạng `.jpg` / `.png` / `.webp`.',
-            'Gói 3 — Bản gửi Nhà in Offset: Hệ màu `CMYK`, mật độ `300 PPI`, tràn lề `Bleed 3mm`, định dạng in ấn `.pdf` (High Quality Print / PDF/X) hoặc `.tiff`.',
+            'Mở bất kỳ thiết kế hoặc ảnh phong cảnh/banner nào của bạn trong Adobe Photoshop.',
+            'Vào menu File > Export > Export As... (Ctrl + Alt + Shift + W) hoặc Save for Web (Legacy) (Ctrl + Alt + Shift + S) — cách này giúp xuất bản sao chuẩn 1600px mà KHÔNG làm giảm kích thước file .PSD gốc đang mở!',
+            'Chọn Format: JPG (Quality khoảng 75% – 85%), nhập Image Size Width = 1600 px, tích chọn "Convert to sRGB" và "Embed Color Profile".',
+            'Xuất file .JPG và kéo-thả vào khung bên phải để kiểm tra kích thước & dung lượng!',
           ],
-          starter: `# Quy chuẩn Bàn giao Hồ sơ Thiết kế
-<!-- Điền đầy đủ thông số kỹ thuật cho 3 gói bàn giao -->
-
-1. Gói Master File (Lưu trữ & chỉnh sửa):
-
-2. Gói Digital / Web / Social Media:
-
-3. Gói In ấn Offset (Print-Ready):
-`,
-          ps: [
-            ['Gói Master: Lưu định dạng .PSD / .PSB giữ nguyên Layers, Smart Objects & đính kèm Font', '/\\.(psd|psb)[\\s\\S]*(layer|smart\\s*object)/i', 'Gói Master cần lưu file .PSD (hoặc .PSB) giữ nguyên cấu trúc Layers / Smart Objects.'],
-            ['Gói Web/Digital: Chuẩn hóa không gian màu sRGB, 72 PPI, xuất .JPG / .PNG / .WEBP', '/srgb[\\s\\S]*72\\s*ppi[\\s\\S]*\\.(jpg|jpeg|png|webp)/i', 'Gói Web cần ghi rõ hệ màu sRGB, 72 PPI và định dạng .jpg / .png / .webp.'],
-            ['Gói In ấn Offset: Hệ màu CMYK, 300 PPI, tràn lề Bleed (2–3mm), xuất .PDF hoặc .TIFF', '/cmyk[\\s\\S]*300\\s*ppi[\\s\\S]*bleed[\\s\\S]*\\.(pdf|tif|tiff)/i', 'Gói In ấn cần đủ 4 thông số: hệ màu CMYK, 300 PPI, tràn lề Bleed và định dạng .pdf hoặc .tiff.'],
-          ],
-          hint: 'Ghi đầy đủ 3 gói: (1) `.psd` giữ nguyên Layers & Smart Objects; (2) `sRGB`, `72 PPI`, `.jpg`/`.png`/`.webp`; (3) `CMYK`, `300 PPI`, tràn lề `Bleed 3mm`, xuất `.pdf` hoặc `.tiff`.',
-          solution: `# Quy chuẩn Bàn giao Hồ sơ Thiết kế
-
-1. Gói Master File (Lưu trữ & chỉnh sửa):
-- Lưu định dạng gốc .psd (hoặc .psb cho file lớn hơn 2GB), giữ nguyên toàn bộ cây Layers, Smart Objects, Layer Masks và đính kèm thư mục Font chữ.
-
-2. Gói Digital / Web / Social Media:
-- Xuất qua Export As với hệ màu Convert to sRGB (Embed Color Profile), thông số 72 PPI, định dạng .jpg, .png hoặc .webp tối ưu dung lượng tải trang.
-
-3. Gói In ấn Offset (Print-Ready):
-- Chuyển bản in sang hệ màu CMYK, độ phân giải chuẩn 300 PPI, chừa tràn lề Bleed 3mm cả 4 cạnh và xuất định dạng .pdf (PDF/X-1a) hoặc .tiff chất lượng cao.`,
+          psd: {
+            accept: '.jpg,.jpeg,.webp,.png',
+            formatLabel: 'Nộp file ảnh Web đã xuất (.JPG / .WEBP · ngang 1600 px)',
+            samples: [
+              ['landscape-clean', 'Tải ảnh mẫu: Phong cảnh thiên nhiên (.PNG)'],
+            ],
+            checks: [
+              ['Định dạng nén tối ưu cho ảnh Web (.JPG hoặc .WEBP)', 'd.ext === "jpg" || d.ext === "webp"', 'Với ảnh chụp / banner không cần nền trong suốt, hãy xuất định dạng .JPG (hoặc .WEBP) thay vì .PNG để dung lượng nhẹ hơn gấp 4–5 lần.'],
+              ['Chiều ngang ảnh đúng chuẩn 1600 Pixels', 'Math.abs(d.width - 1600) <= 4', 'Chiều ngang ảnh hiện tại chưa đúng 1600 px. Trong cửa sổ Export As, hãy gõ Width = 1600 ở mục Image Size trước khi bấm Export.'],
+              ['Dung lượng file tối ưu chuẩn tốc độ tải Web (nhỏ hơn 1.5 MB)', 'd.fileSize > 0 && d.fileSize <= 1536 * 1024', 'File ảnh đang nặng trên 1.5 MB. Hãy giảm thanh trượt Quality trong Export As xuống mức 75% – 85% để mắt thường vẫn thấy nét căng mà dung lượng siêu nhẹ!'],
+            ],
+          },
+          hint: 'Trong cửa sổ Export As (Ctrl + Alt + Shift + W), bạn có thể nhìn ngay con số dung lượng dự kiến ở cột bên trái khi kéo thanh Quality (mức 80% thường chỉ nặng khoảng 150 KB – 450 KB cho ảnh 1600px).',
+          solution: `Thao tác xuất ảnh Web chuẩn xác trên Photoshop:
+1. Mở file thiết kế trong Photoshop.
+2. Nhấn Ctrl + Alt + Shift + W (File > Export > Export As...):
+   - File Settings: Format = JPG  |  Quality = 80% (hoặc Good / Very Good)
+   - Image Size: Width = 1600 px (Height tự động co theo tỷ lệ)
+   - Color Space: [✓] Convert to sRGB  |  [✓] Embed Color Profile
+3. Nhấn Export lưu file .jpg rồi thả vào khung bên phải.`,
         },
       ],
     },
