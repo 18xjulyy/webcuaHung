@@ -79,8 +79,8 @@
      ========================================================= */
   const LEVEL = { 'Dễ': 'easy', 'Vừa': 'mid', 'Khó': 'hard' };
   const FILE_BY_MOD = { m2: 'terminal.sh', m4: 'views/home.pug', m9: 'src/index.ts' };
-  const taskKind = t => (t.dom ? 'html' : t.tests ? 'js' : t.sql ? 'sql' : t.php ? 'php' : t.prompt ? 'prompt' : 'self');
-  const taskFile = (t, m) => t.file || (t.dom ? 'index.html' : t.sql ? 'query.sql' : t.php ? 'index.php' : t.prompt ? 'prompt.xml' : FILE_BY_MOD[m.id] || 'bai-lam.js');
+  const taskKind = t => (t.dom ? 'html' : t.tests ? 'js' : t.sql ? 'sql' : t.php ? 'php' : t.prompt ? 'prompt' : t.ps ? 'ps' : 'self');
+  const taskFile = (t, m) => t.file || (t.dom ? 'index.html' : t.sql ? 'query.sql' : t.php ? 'index.php' : t.prompt ? 'prompt.xml' : t.ps ? 'workflow.md' : FILE_BY_MOD[m.id] || 'bai-lam.js');
 
   const COURSES = [];
   const courseMap = new Map();
@@ -154,6 +154,7 @@
     courseMap.set(course.id, course);
   }
 
+  registerCourse(window.PS_COURSE, window.PS_EXERCISES);
   registerCourse(window.CLAUDE_COURSE, window.CLAUDE_EXERCISES);
   registerCourse(window.FE_COURSE, window.FE_EXERCISES);
   registerCourse(window.DSA_COURSE, window.DSA_EXERCISES);
@@ -706,6 +707,33 @@
       `[Claude Cowork Inspector] Đã kiểm tra ${clean.trim().split('\n').length} dòng nội dung.`,
       ...results.map((r, i) => `${r.ok ? '✓' : '✗'} Tiêu chí ${i + 1}: ${r.label}${r.ok ? '' : ' → ' + r.error}`),
       `Kết quả: ${passed}/${results.length} tiêu chí đạt chuẩn tự động hóa an toàn.`,
+    ];
+    return { results, logs };
+  }
+
+  /* =========================================================
+     BỘ KIỂM TRA QUY TRÌNH THIẾT KẾ & EXTENDSCRIPT PHOTOSHOP
+     ========================================================= */
+  function runPsValidator(code, rules) {
+    const clean = String(code || '')
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+    if (!clean.trim()) return { error: 'Nội dung quy trình / kịch bản Photoshop đang để trống.' };
+    const results = rules.map(([label, pat, hint]) => {
+      const neg = pat.startsWith('!/');
+      const raw = neg ? pat.slice(1) : pat;
+      const lastSlash = raw.lastIndexOf('/');
+      const re = new RegExp(raw.slice(1, lastSlash), raw.slice(lastSlash + 1));
+      const matched = re.test(clean);
+      const ok = neg ? !matched : matched;
+      return { ok, error: ok ? null : hint, label };
+    });
+    const passed = results.filter(r => r.ok).length;
+    const logs = [
+      `[Photoshop Studio Inspector] Đã phân tích ${clean.trim().split('\n').length} dòng đặc tả / kịch bản.`,
+      ...results.map((r, i) => `${r.ok ? '✓' : '✗'} Chuẩn kỹ thuật ${i + 1}: ${r.label}${r.ok ? '' : ' → ' + r.error}`),
+      `Kết quả: ${passed}/${results.length} chuẩn kỹ thuật đạt yêu cầu.`,
     ];
     return { results, logs };
   }
@@ -1450,7 +1478,7 @@
       const f = taskFile(t, m);
       return f.endsWith('.sh') ? '# Ghi lại các lệnh bạn đã chạy\n' : f.endsWith('.pug') ? '//- Bài làm của bạn\n' : '// Bài làm của bạn (ghi lại code đã viết trong dự án)\n';
     }
-    if (kind === 'html' || kind === 'sql' || kind === 'php' || kind === 'prompt') return t.starter || '';
+    if (kind === 'html' || kind === 'sql' || kind === 'php' || kind === 'prompt' || kind === 'ps') return t.starter || '';
     const lines = t.tests.filter(([e]) => e.length <= 72).map(([e, v]) => `// ${e}  →  ${show(v)}`);
     return (t.starter || '') + (lines.length ? `\n// Kết quả mong đợi:\n${lines.join('\n')}\n` : '');
   }
@@ -1461,6 +1489,7 @@
     if (kind === 'sql') return t.sql.checks.map(([label]) => ({ name: label }));
     if (kind === 'php') return t.php.map(([label]) => ({ name: label }));
     if (kind === 'prompt') return t.prompt.map(([label]) => ({ name: label }));
+    if (kind === 'ps') return t.ps.map(([label]) => ({ name: label }));
     return t.tests.map(([expr, exp]) => ({ name: expr, exp }));
   };
 
@@ -1490,6 +1519,7 @@
         ${kind === 'sql' ? `<div class="ws-note">${icon('db', 16)}<span>Mở tab <b>Dữ liệu mẫu</b> để xem 4 bảng MySQL có sẵn (<code>products</code>, <code>categories</code>, <code>users</code>, <code>orders</code>) và xem bảng kết quả sau khi bấm <b>Chạy thử</b>.</span></div>` : ''}
         ${kind === 'php' ? `<div class="ws-note">${icon('code', 16)}<span>Trình kiểm tra phân tích trực tiếp mã nguồn PHP 8 của bạn theo chuẩn cú pháp hiện đại và bảo mật (PDO Prepared Statements, chống XSS, password_hash…).</span></div>` : ''}
         ${kind === 'prompt' ? `<div class="ws-note">${icon('bulb', 16)}<span>Trình kiểm tra đánh giá cấu trúc Prompt XML, phạm vi dữ liệu tiết kiệm Token và các chốt chặn an toàn (Preview / Bản nháp / Bảo mật) cho Claude Cowork.</span></div>` : ''}
+        ${kind === 'ps' ? `<div class="ws-note">${icon('layers', 16)}<span>Trình kiểm tra đánh giá kiến trúc Layer Non-Destructive, quy chuẩn Hệ màu / Độ phân giải và kịch bản tự động hóa Photoshop ExtendScript (<code>.jsx</code>).</span></div>` : ''}
         <details class="reveal"><summary>${icon('bulb', 16)} Gợi ý</summary><p class="hint">${esc(t.hint)}</p></details>
         <details class="reveal"><summary>${icon('eye', 16)} Lời giải mẫu</summary><p class="muted small">Hãy tự làm trước, xem lời giải sau để so sánh cách làm.</p><pre><code>${esc(t.solution)}</code></pre></details>
       </div>`;
@@ -1538,7 +1568,7 @@
       return '<p class="ws-muted">Bảng dữ liệu kết quả của câu lệnh SELECT sẽ hiện trực tiếp ở đây khi bạn bấm “Chạy thử”.</p>';
     }
     if (!st.logs.length) {
-      return `<p class="ws-muted">${kind === 'php' ? 'Nhật ký phân tích cú pháp & bảo mật PHP 8 sẽ hiện ở đây khi bấm “Chạy thử”.' : kind === 'prompt' ? 'Nhật ký đánh giá cấu trúc Prompt & an toàn Workflow sẽ hiện ở đây khi bấm “Chạy thử”.' : 'Kết quả console.log() sẽ hiện ở đây khi bạn bấm “Chạy thử”.'}</p>`;
+      return `<p class="ws-muted">${kind === 'php' ? 'Nhật ký phân tích cú pháp & bảo mật PHP 8 sẽ hiện ở đây khi bấm “Chạy thử”.' : kind === 'prompt' ? 'Nhật ký đánh giá cấu trúc Prompt & an toàn Workflow sẽ hiện ở đây khi bấm “Chạy thử”.' : kind === 'ps' ? 'Nhật ký đánh giá quy trình thiết kế & kịch bản Photoshop sẽ hiện ở đây khi bấm “Chạy thử”.' : 'Kết quả console.log() sẽ hiện ở đây khi bạn bấm “Chạy thử”.'}</p>`;
     }
     return st.logs.map(l => (l.sep ? '<div class="log-sep">lần chạy mới</div>' : `<div class="log-line ${/^(Lỗi|✗)/.test(l.text) ? 'err' : ''}">${esc(l.text)}</div>`)).join('');
   }
@@ -1686,6 +1716,13 @@
       (prRes.logs || []).forEach(text => st.logs.push({ text }));
       st.error = prRes.error || null;
       st.results = prRes.error ? null : prRes.results;
+    } else if (kind === 'ps') {
+      const psRes = runPsValidator(code, t.ps);
+      if (!S.preserveLog) st.logs = [];
+      else if (st.logs.length) st.logs.push({ sep: true });
+      (psRes.logs || []).forEach(text => st.logs.push({ text }));
+      st.error = psRes.error || null;
+      st.results = psRes.error ? null : psRes.results;
     } else {
       const token = Math.random().toString(36).slice(2);
       const r = kind === 'html'
@@ -2302,7 +2339,7 @@
   }, TICK * 1000);
 
   /* Phục vụ kiểm thử tự động trong Node nếu cần */
-  window.__GRADERS = { runMiniSql, runPhpValidator, runPromptValidator };
+  window.__GRADERS = { runMiniSql, runPhpValidator, runPromptValidator, runPsValidator };
 
   /* ---------- Khởi động ---------- */
   $('#nav').innerHTML = NAV.map(([r, ic, label]) => `<a href="#/${r}" data-route="${r}">${icon(ic)}<span>${label}</span></a>`).join('');
